@@ -121,6 +121,7 @@
     <nav class="flex gap-2 border-b border-slate-200 overflow-x-auto whitespace-nowrap" role="tablist" aria-label="Secciones">
       <button id="tabDivision" type="button" role="tab" aria-selected="true" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px border-slate-200 bg-white text-slate-900"><i data-lucide="layers" class="w-4 h-4"></i> División de pedido</button>
       <button id="tabPedidos" type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100"><i data-lucide="clipboard-list" class="w-4 h-4"></i> Pedidos</button>
+      <button id="tabMaestra" type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100"><i data-lucide="boxes" class="w-4 h-4"></i> Maestra de productos</button>
     </nav>
     <div id="view-division" class="space-y-8">
 
@@ -208,7 +209,7 @@
                 <i data-lucide="hash" class="w-4 h-4 text-amber-600"></i> Formato del LPN
               </span>
             </div>
-            <p class="mt-3.5 text-xs text-slate-600 leading-relaxed">El LPN se arma con las columnas del pedido: <span class="font-mono font-semibold">HNAME</span> (cliente) + <span class="font-mono font-semibold">AORD</span> (orden) + <span class="font-mono font-semibold">HCUST</span> (correlativo LPN), un guion y el n° de caja de la orden (1, 2, 3…).</p>
+            <p class="mt-3.5 text-xs text-slate-600 leading-relaxed">El LPN se arma con la columna <span class="font-mono font-semibold">HSHPR</span> (n.º de documento), un guion y el n.º de caja del documento en 2 dígitos: <span class="font-mono font-semibold">4815625-01</span>, <span class="font-mono font-semibold">4815625-02</span>…</p>
           </div>
           <div class="mt-3 pt-3 border-t border-slate-100">
             <div id="stCfg" class="text-xs text-slate-500 font-mono bg-slate-50 p-2 rounded border border-slate-200 leading-tight">Verificando último LPN...</div>
@@ -222,32 +223,16 @@
       <p class="text-xs text-slate-400 mt-1 max-w-3xl leading-relaxed">
         Cada orden se separa por tipo de envase del producto. Los frascos se acomodan en cajas para frasco y las cajas en cajas para caja, y cada LPN se llena hasta el volumen de su caja. Una línea no se parte salvo que no entre completa, y cuando se parte se hace en múltiplos del factor de empaque.
       </p>
-      <div class="mt-5 flex flex-wrap items-center gap-3">
-        <button id="bCalc" type="button" disabled class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold bg-brand-700 hover:bg-brand-600 text-white shadow transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
-          <i data-lucide="layers" class="w-4 h-4"></i> Dividir en LPN
-        </button>
-        <div id="acciones" class="hide flex flex-wrap items-center gap-3">
-          <button id="bPdf" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors">
-            <i data-lucide="file-text" class="w-4 h-4"></i> Descargar PDF
-          </button>
-          <button id="bPrev" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
-            <i data-lucide="eye" class="w-4 h-4"></i> Vista previa
-          </button>
-          <button id="bXls" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
-            <i data-lucide="table" class="w-4 h-4"></i> Descargar XLS
-          </button>
-          <button id="bDet" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
-            <i data-lucide="list-checks" class="w-4 h-4"></i> Descargar detalle del pedido
-          </button>
-          <button id="bEmp" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
-            <i data-lucide="package" class="w-4 h-4"></i> Descargar resumen por empaque (.xls)
-          </button>
-          <button id="bPla" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
-            <i data-lucide="table-properties" class="w-4 h-4"></i> Descargar PLANTILLA_PEDIDOS (.xls)
-          </button>
-          <button id="bHis" type="button" disabled class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"></button>
-        </div>
-      </div>
+      <div class="mt-5 pt-5 border-t border-slate-700/70 flex flex-wrap items-center gap-2.5">
+      <button id="bCalc" type="button" disabled class="inline-flex items-center gap-2 px-8 py-3 rounded-xl font-bold text-sm bg-brand-700 hover:bg-brand-600 active:scale-95 text-white shadow-md shadow-brand-900/30 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="play" class="w-4 h-4 fill-current"></i> Dividir en LPN</button>
+      <button id="bPdf" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="file-text" class="w-4 h-4 text-rose-400"></i> Descargar PDF</button>
+      <button id="bPrev" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="eye" class="w-4 h-4 text-slate-300"></i> Vista previa</button>
+      <button id="bXls" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="sheet" class="w-4 h-4 text-emerald-400"></i> Descargar XLS</button>
+      <button id="bDet" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="list-checks" class="w-4 h-4 text-blue-400"></i> Descargar detalle del pedido</button>
+      <button id="bEmp" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="package-check" class="w-4 h-4 text-indigo-400"></i> Descargar resumen por empaque (.xls)</button>
+      <button id="bPla" type="button" disabled class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="table" class="w-4 h-4 text-amber-400"></i> Descargar PLANTILLA_PEDIDOS (.xls)</button>
+      <button id="bHis" type="button" disabled class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-md shadow-emerald-950/20 transition-all disabled:opacity-40 disabled:pointer-events-none"><i data-lucide="cloud-upload" class="w-4 h-4"></i> Guardar en histórico</button>
+    </div>
     </section>
 
     <section id="res" class="hide space-y-5">
@@ -298,10 +283,10 @@ async function csv(gid){
 // ===== Estado =====
 let MAE={}, PED=[], LPNS=[], ERR=[];
 let CFG={ok:false,ultimo:0}, LASTS={}, SAVED=false, PRIM=1, ULT=0, PREUSO='', FIJO='';
-// LPN = HNAME (cliente) + AORD (orden) + HCUST (correlativo LPN) + '-' + n° de caja de la orden
+// LPN = HSHPR (n° de documento; si la columna no existe se usa PEDIDO) + '-' + n° de caja del documento en 2 dígitos (4815625-01)
 const limpia=v=>String(v==null?'':v).trim().replace(/[^A-Za-z0-9]/g,'').toUpperCase();
-const lpnBase=h=>limpia(h.HNAME)+limpia(h.AORD!==undefined&&h.AORD!==''?h.AORD:h.ORDEN)+limpia(h.HCUST);
-
+const lpnBase=h=>limpia(h.HSHPR!==undefined&&String(h.HSHPR).trim()!==''?h.HSHPR:h.PEDIDO);
+const lpnCaja=n=>String(n).padStart(2,'0');
 function pill(estado,texto){
   const c={ok:'bg-emerald-500 ring-emerald-500/20',warn:'bg-amber-500 ring-amber-500/20',off:'bg-slate-400 ring-slate-400/20'}[estado];
   $('connLed').className='w-2 h-2 rounded-full ring-2 '+c;$('connLabel').textContent=texto;
@@ -339,8 +324,8 @@ $('fVol').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 
 // ===== Cajas (VOL_CAJA) y último LPN: primero el script, si no responde la hoja publicada =====
 function msgCfg(){
-  const ej=PED.length?lpnBase(PED[0]):'HNAME+AORD+HCUST';
-  $('stCfg').innerHTML='Formato: <strong class="text-brand-700">HNAME + AORD + HCUST - N° de caja</strong><br>Ejemplo: <strong class="text-slate-800">'+esc(ej+'-1')+'</strong>'+(CFG.ok?'':'<br><span class="text-amber-600">Solo lectura: sin Apps Script no se puede guardar.</span>');
+  const ej=PED.length?(lpnBase(PED[0])||'HSHPR'):'HSHPR';
+  $('stCfg').innerHTML='Formato: <strong class="text-brand-700">HSHPR - N° de caja (2 dígitos)</strong><br>Ejemplo: <strong class="text-slate-800">'+esc(ej+'-01')+'</strong>'+(CFG.ok?'':'<br><span class="text-amber-600">Solo lectura: sin Apps Script no se puede guardar.</span>');
 }
 async function cargarConfig(){
   try{
@@ -369,8 +354,8 @@ $('fPed').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const rows=await readSheet(f);
     if(!rows.length||!('ORDEN' in rows[0])||!('PRODUCTO' in rows[0])||!('CANTIDAD' in rows[0]))throw new Error('Faltan columnas ORDEN / PRODUCTO / CANTIDAD');
     PED=rows.filter(r=>norm(r.PRODUCTO)&&num(r.CANTIDAD)>0);
-    const ords=new Set(PED.map(r=>String(r.ORDEN))),falta=['HNAME','AORD','HCUST'].filter(c=>!(c in rows[0]));
-    $('stPed').innerHTML='<span class="text-emerald-700 font-bold">'+PED.length+' líneas</span> en <span class="font-bold">'+ords.size+' orden(es)</span>.'+(falta.length?' <span class="text-amber-600 font-semibold">Faltan columnas para el LPN: '+falta.join(', ')+'.</span>':'');
+    const ords=new Set(PED.map(r=>String(r.ORDEN))),falta=['HSHPR'].filter(c=>!(c in rows[0])&&!('PEDIDO' in rows[0]));
+    $('stPed').innerHTML='<span class="text-emerald-700 font-bold">'+PED.length+' líneas</span> en <span class="font-bold">'+ords.size+' orden(es)</span>.'+(falta.length?' <span class="text-amber-600 font-semibold">Falta la columna HSHPR (o PEDIDO) para armar el LPN.</span>':'');
     $('badgePed').className='px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300';$('badgePed').textContent='Cargado';
   }catch(x){
     PED=[];$('stPed').innerHTML='<span class="text-rose-600 font-semibold">Error: '+esc(x.message)+'</span>';
@@ -388,7 +373,7 @@ function dividir(P){
   const {PED,MAE,caps,factor}=P,E=1e-9,ERR=[],LPNS=[];
   const vistos=new Set(),aviso=(k,m)=>{if(!vistos.has(k)){vistos.add(k);ERR.push(m)}};
   const orders=[],idx={};
-  PED.forEach(r=>{const k=String(r.ORDEN);if(!(k in idx)){idx[k]=orders.length;orders.push({k,rows:[]})}orders[idx[k]].rows.push(r)});
+  PED.forEach(r=>{const k=String(r.ORDEN)+'|'+lpnBase(r);if(!(k in idx)){idx[k]=orders.length;orders.push({k:String(r.ORDEN),rows:[]})}orders[idx[k]].rows.push(r)});
   const NOMBRE={FRASCO:'Caja para frasco',CAJA:'Caja para caja'};
   orders.forEach(o=>{
     const head=o.rows[0],grupos={FRASCO:[],CAJA:[]};
@@ -422,8 +407,9 @@ function dividir(P){
     });
   });
   const tot={},pos={};
-  LPNS.forEach(l=>{tot[l.orden]=(tot[l.orden]||0)+1});
-  LPNS.forEach(l=>{pos[l.orden]=(pos[l.orden]||0)+1;l.n=pos[l.orden];l.of=tot[l.orden];l.lpn=lpnBase(l.head)+'-'+l.n});
+  const kd=l=>lpnBase(l.head)||l.orden;
+  LPNS.forEach(l=>{tot[kd(l)]=(tot[kd(l)]||0)+1});
+  LPNS.forEach(l=>{const d=kd(l);pos[d]=(pos[d]||0)+1;l.n=pos[d];l.of=tot[d];l.lpn=d+'-'+lpnCaja(l.n)});
   return {LPNS,ERR};
 }
 // DIVIDIR>>
@@ -443,7 +429,7 @@ function setHis(){
   $('bHis').disabled=!(LPNS.length&&CFG.ok&&!SAVED);
 }
 function render(){
-  $('res').classList.remove('hide');$('acciones').classList.toggle('hide',!LPNS.length);
+  $('res').classList.remove('hide');$('bPdf').disabled=$('bPrev').disabled=$('bXls').disabled=$('bDet').disabled=$('bEmp').disabled=$('bPla').disabled=!LPNS.length;
   const tu=LPNS.reduce((s,l)=>s+l.lines.reduce((a,x)=>a+x.units,0),0);
   const nF=LPNS.filter(l=>l.tipo==='FRASCO').length,nC=LPNS.filter(l=>l.tipo==='CAJA').length;
   const kpi=(t,v,s,ic,col)=>'<div class="bg-white p-5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between"><div><span class="text-xs font-semibold text-slate-500">'+t+'</span><div class="text-3xl font-extrabold text-slate-900 mt-1 font-mono">'+v+'</div><span class="text-xs text-slate-500">'+s+'</span></div><div class="w-12 h-12 rounded-xl '+col+' flex items-center justify-center"><i data-lucide="'+ic+'" class="w-6 h-6"></i></div></div>';
@@ -547,7 +533,8 @@ async function guardarHistorico(){
       T(r.ALM),T(r.UBIC),T(r.CHK),T(r.DESCRIPCION),T(r['COD.EAN']),num(r['FACTOR DE EMPAQUE'])||1,l.n,l.of])}));
   $('bHis').disabled=true;$('bHis').textContent='Guardando…';
   try{
-    const d=await (await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rows,sinLpn:true})})).json();
+    const resp=await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rows,sinLpn:true})}),txt=await resp.text();
+    let d;try{d=JSON.parse(txt)}catch(_){throw new Error('El script no devolvió JSON (HTTP '+resp.status+'). Suele ser una implementación sin actualizar o sin acceso para "Cualquier usuario". Respuesta: '+txt.slice(0,150).replace(/\s+/g,' '))}
     if(!d.ok){
       throw new Error(d.error||'error desconocido');
     }
@@ -1003,14 +990,89 @@ function grupo(key,subs){const v=document.createElement('div');v.id='view-'+key;
 // ================== PEDIDOS: Impresión LPN Aruma · Detalle sin LPN · Histórico editable ==================
 grupo('pedidos',[['view-regenerar','Reimpresión desde histórico','rgDesde'],['view-etiquetas','Impresión de LPN','etDesde'],['view-det','Detalle de pedido','detDesde'],['view-slpn','Picking sin LPN','slFile'],['view-hdet','Histórico · editar líneas','hdPed',()=>{if(APPS_URL&&!window.HDINI){window.HDINI=1;window.hdBuscar()}}],['view-hcamb','Historial de cambios','hcFiltro',()=>{if(APPS_URL)window.hcCargar()}],['view-emp','Resumen de empaque','empDesde']]);
 
+// ---------- Maestra de productos: ver, cambiar tipo de envase / volumen y alimentar ----------
+async function postJ(body){const r=await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}),t=await r.text();let j;
+  try{j=JSON.parse(t)}catch(_){throw new Error('El script no devolvió JSON (HTTP '+r.status+'): revisa la implementación y el acceso.')}
+  if(!j.ok)throw new Error(j.error||'error desconocido');return j}
+const MA={rows:[],sucio:new Set(),sel:new Set(),lim:200};
+const maSel='border border-slate-200 rounded-lg px-2 py-1.5 text-xs';
+const maOpt=(v,t)=>['','FRASCO','CAJA'].concat(v&&v!=='FRASCO'&&v!=='CAJA'?[v]:[]).map(o=>`<option value="${esc(o)}" ${v===o?'selected':''} ${o!=='FRASCO'&&o!=='CAJA'?'disabled':''}>${o||'Sin tipo'}</option>`).join('');
+const maFila=(r,i)=>`<tr class="border-t border-slate-100 ${MA.sucio.has(r.c)?'bg-amber-50':''}"><td class="px-2 py-1"><input type="checkbox" data-s="${i}" ${MA.sel.has(r.c)?'checked':''} class="accent-red-600"></td><td class="px-2 font-mono font-semibold">${esc(r.c)}</td><td class="px-2 text-slate-600">${esc(r.desc)}</td><td class="px-1"><input data-v="${i}" value="${esc(r.vol)}" class="border border-slate-300 rounded px-2 py-1 w-28 text-right font-mono"></td><td class="px-1"><select data-t="${i}" class="${maSel}">${maOpt(r.tipo)}</select></td></tr>`;
+const maVis=()=>{const q=$('maQ').value.trim().toUpperCase(),f=$('maFil').value;
+  return MA.rows.map((r,i)=>i).filter(i=>{const r=MA.rows[i];
+    if(q&&!(r.c.includes(q)||String(r.desc).toUpperCase().includes(q)))return false;
+    if(f==='SIN')return r.tipo!=='FRASCO'&&r.tipo!=='CAJA';if(f==='SUCIO')return MA.sucio.has(r.c);return !f||r.tipo===f})};
+function maEstado(n){const s=MA.rows.filter(r=>r.tipo!=='FRASCO'&&r.tipo!=='CAJA').length;
+  stMsg('ma',MA.rows.length+' productos · '+(n===undefined?'':n+' en la vista · ')+(s?s+' sin tipo · ':'')+MA.sucio.size+' pendientes de guardar · '+MA.sel.size+' seleccionados');
+  $('maSave').textContent='Guardar cambios ('+MA.sucio.size+')';$('maSave').disabled=!MA.sucio.size;$('maF').disabled=$('maC').disabled=!MA.sel.size}
+function maRender(){const V=maVis();
+  $('maT').innerHTML=V.length?'<table class="w-full text-xs"><thead class="sticky top-0 bg-white"><tr><th class="py-2 px-2 w-8"><input type="checkbox" id="maTodos" class="accent-red-600"></th>'+['Código (IPROD)','Descripción','Volumen (IVULI)','Tipo de envase'].map(x=>`<th class="${THc}">${x}</th>`).join('')+'</tr></thead><tbody>'+V.slice(0,MA.lim).map(i=>maFila(MA.rows[i],i)).join('')+'</tbody></table>'+(V.length>MA.lim?`<div class="p-3"><button id="maMas" type="button" class="${dsBtn}">Mostrar más (${V.length-MA.lim} restantes)</button></div>`:''):'';
+  const t=$('maTodos');if(t){t.checked=V.every(i=>MA.sel.has(MA.rows[i].c));t.onchange=e=>{V.forEach(i=>e.target.checked?MA.sel.add(MA.rows[i].c):MA.sel.delete(MA.rows[i].c));maRender()}}
+  const m=$('maMas');if(m)m.onclick=()=>{MA.lim+=200;maRender()};
+  maEstado(V.length)}
+function maBase(){MA.rows=Object.keys(MAE).sort().map(c=>({c,vol:String(MAE[c].vol),tipo:MAE[c].tipo,desc:MAE[c].desc}));MA.sucio.clear();MA.sel.clear();MA.lim=200;maRender()}
+function mAbrir(){if(!MA.sucio.size)maBase()}
+const maDirty=(r,el)=>{MA.sucio.add(r.c);el.closest('tr').classList.add('bg-amber-50');maEstado()};
+// código + volumen (opcional si ya existe) + tipo (opcional). Devuelve nuevo | act | igual | x (omitido)
+function maPon(c,vol,tipo){c=norm(c);if(!c)return 'x';const r=MA.rows.find(x=>x.c===c),v=String(vol==null?'':vol).trim()===''?null:ivuli(vol);
+  tipo=norm(tipo);if(tipo!=='FRASCO'&&tipo!=='CAJA')tipo='';
+  if(r){let ch=false;if(v&&v>0&&ivuli(r.vol)!==v){r.vol=String(v);ch=true}if(tipo&&r.tipo!==tipo){r.tipo=tipo;ch=true}if(ch)MA.sucio.add(c);return ch?'act':'igual'}
+  if(!(v>0))return 'x';MA.rows.push({c,vol:String(v),tipo,desc:''});MA.sucio.add(c);return 'nuevo'}
+async function maGuardar(){
+  const D=MA.rows.filter(r=>MA.sucio.has(r.c)),mal=D.filter(r=>!(ivuli(r.vol)>0));
+  if(mal.length){stMsg('ma','Volumen inválido en: '+mal.slice(0,5).map(r=>r.c).join(', ')+(mal.length>5?'…':'')+'. Corrígelo antes de guardar.',true);return}
+  $('maSave').disabled=true;let nu=0,ac=0;
+  try{for(let i=0;i<D.length;i+=300){stMsg('ma','Guardando '+Math.min(i+300,D.length)+' de '+D.length+'...');
+      const j=await postJ({action:'maestra',rows:D.slice(i,i+300).map(r=>[r.c,ivuli(r.vol),r.tipo])});nu+=j.nuevos;ac+=j.actualizados}
+    MA.sucio.clear();MA.rows.forEach(r=>r.vol=String(ivuli(r.vol)));
+    setMae(MA.rows.map(r=>({IPROD:r.c,IVULI:ivuli(r.vol),TIPO_ENVASE:r.tipo,IDESC:r.desc})),'Sheet, guardado');
+    maRender();stMsg('ma','Guardado: '+nu+' nuevos, '+ac+' actualizados. Ya se usa en la división de pedidos.')}
+  catch(e){maEstado();stMsg('ma','No se pudo guardar: '+e.message+' (los cambios siguen pendientes).',true)}}
+async function maCargar(){
+  if(MA.sucio.size&&!confirm('Hay cambios sin guardar. ¿Descartarlos y recargar?'))return;
+  stMsg('ma','Consultando el Sheet...');
+  try{const j=await q2('maestra');setMae(j.rows.map(r=>({IPROD:r[0],IVULI:r[1],TIPO_ENVASE:r[2],IDESC:r[3]})),'Sheet, '+new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}));maBase()}
+  catch(e){await cargarMaestra();maBase();stMsg('ma','No se pudo leer del script ('+e.message+'); se usó la hoja publicada.',true)}}
+nuevaVista('view-maestra',`<section class="${SEC}">
+<div class="flex flex-wrap items-start gap-3 justify-between"><div><h3 class="font-bold text-slate-900">Maestra de productos</h3><p class="text-xs text-slate-500 mt-0.5 max-w-2xl">Cambia el tipo de envase (FRASCO o CAJA) y el volumen de cada código, o alimenta la maestra con productos nuevos. Los cambios se guardan en la hoja KAMIL del Sheet y se usan de inmediato al dividir pedidos.</p></div>
+<div class="flex flex-wrap gap-2"><button id="maCargar" type="button" class="${dsBtn}">Actualizar</button><button id="maPla" type="button" class="${dsBtn}">Plantilla</button><button id="maXls" type="button" class="${dsBtn}">Descargar maestra</button>
+<label class="${dsBtn} cursor-pointer">Subir Excel<input id="maFile" type="file" accept=".xls,.xlsx,.csv" class="hide"></label>
+<button id="maSave" type="button" disabled class="px-3 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white disabled:opacity-40">Guardar cambios (0)</button></div></div>
+<p class="text-xs text-slate-500">Excel: columnas <span class="font-mono">IPROD</span>, <span class="font-mono">IVULI</span> y <span class="font-mono">TIPO_ENVASE</span> (FRASCO o CAJA). Si el código existe se actualiza (IVULI vacío conserva el volumen); si es nuevo se agrega y necesita volumen.</p>
+<div class="flex flex-wrap gap-2 items-center"><input id="maCod" placeholder="Código nuevo" class="${inpC}"><input id="maVol" placeholder="Volumen" class="${inpC}"><select id="maTip" class="${maSel} py-2"><option value="">Tipo…</option><option>FRASCO</option><option>CAJA</option></select><button id="maAdd" type="button" class="${dsBtn}">Agregar</button>
+<input id="maQ" placeholder="Buscar código o descripción..." class="${inpC} w-64 ml-auto"><select id="maFil" class="${maSel} py-2"><option value="">Todos</option><option value="FRASCO">FRASCO</option><option value="CAJA">CAJA</option><option value="SIN">Sin tipo</option><option value="SUCIO">Pendientes de guardar</option></select></div>
+<div class="flex flex-wrap gap-2 items-center"><button id="maF" type="button" disabled class="${dsBtn} disabled:opacity-40">Marcar seleccionados como FRASCO</button><button id="maC" type="button" disabled class="${dsBtn} disabled:opacity-40">Marcar seleccionados como CAJA</button></div>
+<p id="maSt" class="text-xs text-slate-500"></p><div id="maT" class="overflow-x-auto" style="max-height:32rem;overflow-y:auto"></div></section>`);
+$('maT').addEventListener('change',e=>{const d=e.target.dataset;
+  if(d.s!==undefined){const c=MA.rows[+d.s].c;e.target.checked?MA.sel.add(c):MA.sel.delete(c);maEstado()}
+  else if(d.t!==undefined){const r=MA.rows[+d.t];r.tipo=e.target.value;maDirty(r,e.target)}});
+$('maT').addEventListener('input',e=>{const d=e.target.dataset;if(d.v!==undefined){const r=MA.rows[+d.v];r.vol=e.target.value;maDirty(r,e.target)}});
+const maAsigna=t=>{MA.rows.forEach(r=>{if(MA.sel.has(r.c)&&r.tipo!==t){r.tipo=t;MA.sucio.add(r.c)}});MA.sel.clear();maRender()};
+$('maF').onclick=()=>maAsigna('FRASCO');$('maC').onclick=()=>maAsigna('CAJA');
+$('maQ').oninput=()=>{MA.lim=200;maRender()};$('maFil').onchange=()=>{MA.lim=200;maRender()};
+$('maSave').onclick=maGuardar;$('maCargar').onclick=maCargar;
+$('maAdd').onclick=()=>{const r=maPon($('maCod').value,$('maVol').value,$('maTip').value);
+  if(r==='x'){stMsg('ma','Escribe el código y, si es nuevo, su volumen.',true);return}
+  $('maCod').value=$('maVol').value='';$('maTip').value='';$('maQ').value=$('maFil').value='';maRender();
+  if(r==='igual')stMsg('ma','Ese código ya existe con esos mismos datos.')};
+$('maFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{const rows=await readSheet(f);if(!rows.length||!('IPROD' in rows[0]))throw new Error('Falta la columna IPROD (descarga la plantilla).');
+    const c={nuevo:0,act:0,igual:0,x:0};rows.forEach(r=>{c[maPon(r.IPROD,r.IVULI,r.TIPO_ENVASE)]++});
+    $('maQ').value='';$('maFil').value='SUCIO';MA.lim=200;maRender();
+    stMsg('ma',f.name+': '+c.nuevo+' nuevos, '+c.act+' con cambios, '+c.igual+' sin cambios, '+c.x+' omitidos (sin código, o nuevo sin volumen). Revisa y pulsa Guardar cambios.')}
+  catch(x){stMsg('ma','No se pudo leer el archivo: '+x.message,true)}
+  e.target.value=''};
+$('maPla').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['IPROD','IVULI','TIPO_ENVASE']]),'Hoja1');XLSX.writeFile(wb,'PLANTILLA_MAESTRA.xlsx')};
+$('maXls').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['IPROD','IVULI','TIPO_ENVASE','IDESC']].concat(MA.rows.map(r=>[r.c,ivuli(r.vol),r.tipo,r.desc]))),'MAESTRA');XLSX.writeFile(wb,'MAESTRA_KAMIL.xlsx')};
+
 // ---------- Pestañas principales y botones nuevos ----------
 function showTab(t){
   const on='border-slate-200 bg-white text-slate-900',off='border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100';
-  [['tabDivision','division'],['tabPedidos','pedidos']].forEach(([id,n])=>{const a=n===t;$('view-'+n).classList.toggle('hide',!a);
+  [['tabDivision','division'],['tabPedidos','pedidos'],['tabMaestra','maestra']].forEach(([id,n])=>{const a=n===t;$('view-'+n).classList.toggle('hide',!a);
     $(id).setAttribute('aria-selected',a);$(id).className='inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px '+(a?on:off)});
   if(window.lucide)lucide.createIcons();
 }
-$('tabDivision').onclick=()=>showTab('division');$('tabPedidos').onclick=()=>showTab('pedidos');
+$('tabDivision').onclick=()=>showTab('division');$('tabPedidos').onclick=()=>showTab('pedidos');$('tabMaestra').onclick=()=>{showTab('maestra');mAbrir()};
 $('bDet').onclick=()=>{if(LPNS.length)detalle()};$('bEmp').onclick=()=>{if(LPNS.length)resumenEmpaque()};$('bPla').onclick=()=>{if(LPNS.length)plantilla()};
 
 
