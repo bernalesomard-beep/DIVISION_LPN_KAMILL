@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSAWMS · División LPN · Kamill</title>
+<!-- Tailwind CSS for enterprise polish & Lucide Icons -->
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          mono: ['"JetBrains Mono"', 'monospace'],
+        },
+        colors: {
+          brand: {
+            50: '#fef2f2',
+            100: '#fee2e2',
+            400: '#f87171',
+            500: '#ef4444',
+            600: '#dc2626',
+            700: '#c8102e', // Signia Red
+            800: '#991b1b',
+            900: '#7f1d1d'
+          },
+          slate: {
+            850: '#151e2e',
+            900: '#0f172a'
+          }
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #f8fafc;
+    color: #1e293b;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hide { display: none !important; }
+  .table-container {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 #f1f5f9;
+  }
+  .table-container::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+  .table-container::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 9999px;
+  }
+  body .text-xs { font-size: .8125rem; line-height: 1.35; }
+  body .text-sm { font-size: .9375rem; }
+  body { background-image: radial-gradient(1200px 400px at 50% -100px, rgba(200,16,46,.06), transparent 70%); background-repeat: no-repeat; }
+  input:disabled { opacity: .65; cursor: not-allowed; }
+  .opt-card { transition: transform .15s ease, border-color .15s ease, background-color .15s ease; }
+  label:hover > .opt-card { transform: translateY(-1px); }
+  .progress-glow {
+    transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+</style>
+</head>
+
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased selection:bg-rose-100 selection:text-rose-900">
+
+  <header class="bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-50 shadow-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center space-x-4">
+          <span class="text-xl font-extrabold tracking-tight text-white flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-full bg-brand-700 animate-pulse"></span>
+            OSAWMS
+          </span>
+          <div class="hidden md:block h-5 w-px bg-slate-700"></div>
+          <div class="hidden md:flex flex-col">
+            <h1 class="text-sm font-semibold text-slate-100 tracking-tight leading-none">División por LPN · Estilos</h1>
+            <span class="text-xs text-slate-400 mt-1">Volumen según tipo de envase: frasco o caja</span>
+          </div>
+        </div>
+        <div id="connectionPill" class="flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-800/80 border border-slate-700/80 text-slate-300 shadow-inner">
+          <span class="w-2 h-2 rounded-full bg-slate-400 ring-2 ring-slate-400/20" id="connLed"></span>
+          <span id="connLabel" class="font-mono text-xs">Sincronizando...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="bg-white border-b border-slate-200/80 shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500">
+        <span class="text-slate-700">Flujo:</span>
+        <span class="text-slate-900 font-semibold bg-slate-100 px-2 py-0.5 rounded">Cargar pedido</span>
+        <span>→</span>
+        <span class="text-slate-900 font-semibold bg-slate-100 px-2 py-0.5 rounded">Dividir por tipo de caja</span>
+        <span>→</span>
+        <span class="text-slate-900 font-semibold bg-slate-100 px-2 py-0.5 rounded">PDF de picking y guardar</span>
+      </div>
+      <div class="flex items-center gap-1.5 text-xs text-slate-600 bg-slate-50 px-2.5 py-1 rounded border border-slate-200">
+        <i data-lucide="database" class="w-3.5 h-3.5 text-slate-500"></i>
+        <span id="badgeMae">Maestra: verificando...</span>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 space-y-8 w-full">
+
+    <nav class="flex gap-2 border-b border-slate-200 overflow-x-auto whitespace-nowrap" role="tablist" aria-label="Secciones">
+      <button id="tabDivision" type="button" role="tab" aria-selected="true" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px border-slate-200 bg-white text-slate-900"><i data-lucide="layers" class="w-4 h-4"></i> División de pedido</button>
+      <button id="tabPedidos" type="button" role="tab" aria-selected="false" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100"><i data-lucide="clipboard-list" class="w-4 h-4"></i> Pedidos</button>
+    </nav>
+    <div id="view-division" class="space-y-8">
+
+    <section class="space-y-4">
+      <div>
+        <h2 class="text-base font-bold text-slate-900 tracking-tight">Datos de entrada</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Pedido del cliente Estilos, maestra de productos y volumen de cada tipo de caja.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <span class="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 text-brand-700"></i> Archivo de pedido
+              </span>
+              <span class="px-2 py-0.5 rounded text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200" id="badgePed">Requerido</span>
+            </div>
+            <div class="mt-4">
+              <label for="fPed" class="block text-xs font-semibold text-slate-700 mb-1.5">Subir planilla (.xls / .xlsx)</label>
+              <input type="file" id="fPed" accept=".xls,.xlsx"
+                class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer border border-slate-200 rounded-lg bg-slate-50/50">
+              <p class="text-xs text-slate-500 mt-2">Columnas requeridas: <span class="font-mono text-slate-600">ORDEN, PRODUCTO, CANTIDAD</span> y las cabeceras operativas del pedido.</p>
+              <button id="bPlaVacia" type="button" class="mt-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Descargar plantilla vacía (.xls)
+              </button>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-start gap-2 text-xs text-slate-500">
+            <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5"></i>
+            <span id="stPed" class="leading-relaxed">Sin archivo seleccionado.</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <span class="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="box" class="w-4 h-4 text-indigo-600"></i> Maestra y cajas
+              </span>
+              <button id="bSheet" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-colors disabled:opacity-50">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Actualizar
+              </button>
+            </div>
+            <div class="mt-4 space-y-3">
+              <div class="text-xs text-slate-500" id="stMae">Conectando a la maestra...</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="capF" class="block text-xs font-bold text-slate-700 mb-1">Caja para frasco</label>
+                  <input type="text" inputmode="decimal" id="capF" value="0,0146"
+                    class="w-full px-2.5 py-1.5 text-xs font-mono font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 focus:bg-white">
+                  <span class="text-xs text-slate-500">volumen por LPN (m³)</span>
+                </div>
+                <div>
+                  <label for="capC" class="block text-xs font-bold text-slate-700 mb-1">Caja para caja</label>
+                  <input type="text" inputmode="decimal" id="capC" value="0,0108"
+                    class="w-full px-2.5 py-1.5 text-xs font-mono font-semibold bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 focus:bg-white">
+                  <span class="text-xs text-slate-500">volumen por LPN (m³)</span>
+                </div>
+              </div>
+              <div>
+                <label for="unid" class="block text-xs font-bold text-slate-700 mb-1">Unidad del volumen de cada producto (IVULI)</label>
+                <select id="unid" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700">
+                  <option value="1e-6" selected>cm³ (se divide entre 1.000.000)</option>
+                  <option value="1">m³ (sin conversión)</option>
+                </select>
+              </div>
+              <details class="border border-slate-200 rounded-lg p-2.5 bg-slate-50/60 text-xs text-slate-600">
+                <summary class="cursor-pointer font-medium text-slate-700">Cargar maestra desde archivo (opcional)</summary>
+                <div class="pt-2.5 mt-2 border-t border-slate-200/70">
+                  <input type="file" id="fVol" accept=".xls,.xlsx,.csv" aria-label="Archivo de maestra"
+                    class="block w-full text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border file:border-slate-200 file:text-xs file:font-medium file:bg-white file:text-slate-700 cursor-pointer">
+                  <p class="text-xs text-slate-500 mt-1.5">Columnas: <span class="font-mono">IPROD, IVULI, TIPO_ENVASE</span> (FRASCO o CAJA).</p>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-sm p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <span class="text-xs font-bold text-slate-500 flex items-center gap-1.5">
+                <i data-lucide="hash" class="w-4 h-4 text-amber-600"></i> Formato del LPN
+              </span>
+            </div>
+            <p class="mt-3.5 text-xs text-slate-600 leading-relaxed">El LPN se arma con las columnas del pedido: <span class="font-mono font-semibold">HNAME</span> (cliente) + <span class="font-mono font-semibold">AORD</span> (orden) + <span class="font-mono font-semibold">HCUST</span> (correlativo LPN), un guion y el n° de caja de la orden (1, 2, 3…).</p>
+          </div>
+          <div class="mt-3 pt-3 border-t border-slate-100">
+            <div id="stCfg" class="text-xs text-slate-500 font-mono bg-slate-50 p-2 rounded border border-slate-200 leading-tight">Verificando último LPN...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-gradient-to-r from-slate-900 via-slate-850 to-slate-900 rounded-2xl p-7 text-white shadow-lg border border-slate-800">
+      <h2 class="text-xl font-bold tracking-tight">Dividir pedido en LPN</h2>
+      <p class="text-xs text-slate-400 mt-1 max-w-3xl leading-relaxed">
+        Cada orden se separa por tipo de envase del producto. Los frascos se acomodan en cajas para frasco y las cajas en cajas para caja, y cada LPN se llena hasta el volumen de su caja. Una línea no se parte salvo que no entre completa, y cuando se parte se hace en múltiplos del factor de empaque.
+      </p>
+      <div class="mt-5 flex flex-wrap items-center gap-3">
+        <button id="bCalc" type="button" disabled class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold bg-brand-700 hover:bg-brand-600 text-white shadow transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="layers" class="w-4 h-4"></i> Dividir en LPN
+        </button>
+        <div id="acciones" class="hide flex flex-wrap items-center gap-3">
+          <button id="bPdf" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-white text-slate-900 hover:bg-slate-100 transition-colors">
+            <i data-lucide="file-text" class="w-4 h-4"></i> Descargar PDF
+          </button>
+          <button id="bPrev" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
+            <i data-lucide="eye" class="w-4 h-4"></i> Vista previa
+          </button>
+          <button id="bXls" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
+            <i data-lucide="table" class="w-4 h-4"></i> Descargar XLS
+          </button>
+          <button id="bDet" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
+            <i data-lucide="list-checks" class="w-4 h-4"></i> Descargar detalle del pedido
+          </button>
+          <button id="bEmp" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
+            <i data-lucide="package" class="w-4 h-4"></i> Descargar resumen por empaque (.xls)
+          </button>
+          <button id="bPla" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white transition-colors">
+            <i data-lucide="table-properties" class="w-4 h-4"></i> Descargar PLANTILLA_PEDIDOS (.xls)
+          </button>
+          <button id="bHis" type="button" disabled class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="res" class="hide space-y-5">
+      <div id="kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5"></div>
+      <div id="alerts"></div>
+      <div id="lpns" class="space-y-4"></div>
+    </section>
+
+    </div>
+    <div id="pedidosHold"></div>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500">OSAWMS · División por LPN · Estilos</footer>
+
+<script>
+// ===== Configuración =====
+const SHEET_BASE='https://docs.google.com/spreadsheets/d/e/2PACX-1vT7e9x8VUpRLx3tLWScLILufez9zerSN0rfoD5okgFSr0vi0sg1-PTkvNdZJo3sBS2UwKPRXvuV4EXV/pub?single=true&output=csv&gid=';
+const GID={maestra:'1200363369',vol:'258595646',ultimo:'176611816',series:'625427893'};
+const APPS_URL='https://script.google.com/macros/s/AKfycbwPOUXzlqWKZfLZUiSQ7KZPTJgg4YEOIVfkHVEM8dQz-uSmpXAfkULj8wEWygs7DLnw_A/exec';
+const SINLPN='\u0000'; // el PDF de picking lo usa para el modo "sin LPN"; aquí siempre hay LPN
+
+// ===== Utilidades =====
+const $=id=>document.getElementById(id);
+const esc=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const norm=v=>String(v==null?'':v).trim().toUpperCase();
+const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isNaN(n)?0:n};
+// IVULI: en la hoja los miles vienen con punto (1.061 = 1061). Un número real ya viene como número.
+function ivuli(v){
+  if(typeof v==='number')return v;
+  let s=String(v==null?'':v).trim();
+  if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');else s=s.replace(',','.');
+  const n=parseFloat(s);return isNaN(n)?0:n;
+}
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function d8(v){const s=String(v||'').replace(/\D/g,'');return s.length===8?s.slice(6,8)+'/'+s.slice(4,6)+'/'+s.slice(2,4):String(v||'')}
+function exp8(v){const s=String(v||'').replace(/\D/g,'');return s.length===8?MES[+s.slice(4,6)-1]+'.-'+s.slice(2,4):String(v||'')}
+function f2(n){return Number(n).toLocaleString('es-PE',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function readSheet(file){return new Promise((ok,ko)=>{const r=new FileReader();
+  r.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array'});ok(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}))}catch(x){ko(x)}};
+  r.onerror=ko;r.readAsArrayBuffer(file)})}
+async function csv(gid){
+  const r=await fetch(SHEET_BASE+gid+'&t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const wb=XLSX.read(await r.text(),{type:'string',raw:true});
+  return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+}
+
+// ===== Estado =====
+let MAE={}, PED=[], LPNS=[], ERR=[];
+let CFG={ok:false,ultimo:0}, LASTS={}, SAVED=false, PRIM=1, ULT=0, PREUSO='', FIJO='';
+// LPN = HNAME (cliente) + AORD (orden) + HCUST (correlativo LPN) + '-' + n° de caja de la orden
+const limpia=v=>String(v==null?'':v).trim().replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+const lpnBase=h=>limpia(h.HNAME)+limpia(h.AORD!==undefined&&h.AORD!==''?h.AORD:h.ORDEN)+limpia(h.HCUST);
+
+function pill(estado,texto){
+  const c={ok:'bg-emerald-500 ring-emerald-500/20',warn:'bg-amber-500 ring-amber-500/20',off:'bg-slate-400 ring-slate-400/20'}[estado];
+  $('connLed').className='w-2 h-2 rounded-full ring-2 '+c;$('connLabel').textContent=texto;
+}
+function refresh(){$('bCalc').disabled=!(PED.length>0&&Object.keys(MAE).length>0)}
+
+// ===== Maestra de productos (hoja KAMIL: IPROD, IVULI, TIPO_ENVASE, IDESC) =====
+function setMae(rows,origen){
+  if(!rows.length||!('IPROD' in rows[0])||!('IVULI' in rows[0])||!('TIPO_ENVASE' in rows[0]))
+    throw new Error('Faltan las columnas IPROD / IVULI / TIPO_ENVASE');
+  const nm={};let n=0,f=0,c=0,sin=0;
+  rows.forEach(r=>{const code=norm(r.IPROD);if(!code)return;
+    const tipo=norm(r.TIPO_ENVASE);
+    nm[code]={vol:ivuli(r.IVULI),tipo,desc:String(r.IDESC||'').trim()};n++;
+    if(tipo==='FRASCO')f++;else if(tipo==='CAJA')c++;else sin++});
+  MAE=nm;
+  $('stMae').innerHTML='<span class="text-emerald-600 font-semibold">'+n+' productos</span> ('+origen+') · '+f+' frasco · '+c+' caja'+(sin?' · <span class="text-amber-600 font-semibold">'+sin+' sin tipo de envase</span>':'');
+  $('badgeMae').innerHTML='Maestra: <strong class="text-slate-800">'+n+' productos</strong>';
+  refresh();
+}
+async function cargarMaestra(){
+  $('stMae').textContent='Sincronizando con Google Sheets...';$('bSheet').disabled=true;
+  try{setMae(await csv(GID.maestra),'Google Sheets, '+new Date().toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'}))}
+  catch(x){
+    const n=Object.keys(MAE).length;
+    $('stMae').innerHTML='<span class="text-amber-600 font-medium">No se pudo leer la maestra ('+esc(x.message)+').</span> '+(n?'Se mantienen '+n+' productos.':'Carga un archivo manual.');
+    $('badgeMae').textContent='Maestra: sin sincronizar';refresh();
+  }
+  $('bSheet').disabled=false;
+}
+$('bSheet').onclick=()=>{cargarMaestra();cargarConfig()};
+$('fVol').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{setMae(await readSheet(f),'archivo manual')}
+  catch(x){$('stMae').innerHTML='<span class="text-rose-600">No se pudo leer: '+esc(x.message)+'</span>'}};
+
+// ===== Cajas (VOL_CAJA) y último LPN: primero el script, si no responde la hoja publicada =====
+function msgCfg(){
+  const ej=PED.length?lpnBase(PED[0]):'HNAME+AORD+HCUST';
+  $('stCfg').innerHTML='Formato: <strong class="text-brand-700">HNAME + AORD + HCUST - N° de caja</strong><br>Ejemplo: <strong class="text-slate-800">'+esc(ej+'-1')+'</strong>'+(CFG.ok?'':'<br><span class="text-amber-600">Solo lectura: sin Apps Script no se puede guardar.</span>');
+}
+async function cargarConfig(){
+  try{
+    const d=await (await fetch(APPS_URL+'?action=config&t='+Date.now(),{cache:'no-store'})).json();
+    if(!d.ok)throw new Error(d.error||'respuesta inválida');
+    $('capF').value=String(d.volCajaFrasco).replace('.',',');$('capC').value=String(d.volCajaCaja).replace('.',',');
+    CFG={ok:true,ultimo:Number(d.ultimoLpn)||0};LASTS=Object.assign({},d.ultimos||{});
+    pill('ok','En línea (LPN #'+CFG.ultimo+')');
+  }catch(x){
+    CFG={ok:false,ultimo:0};
+    try{
+      (await csv(GID.vol)).forEach(r=>{const k=norm(r.CONCEPTO),v=num(r.VOLUMEN);
+        if(k==='CAJA PARA FRASCO'&&v)$('capF').value=String(v).replace('.',',');
+        if(k==='CAJA PARA CAJA'&&v)$('capC').value=String(v).replace('.',',')});
+      (await csv(GID.ultimo)).forEach(r=>{if(norm(r.CONCEPTO).startsWith('ULTIMO LPN'))CFG.ultimo=num(r.VALOR)});
+      LASTS={};(await csv(GID.series)).forEach(r=>{if(r.PREFIJO)LASTS[String(r.PREFIJO)]=num(r.ULTIMO)});
+    }catch(y){}
+    pill('warn','Solo lectura ('+x.message+')');
+  }
+  msgCfg();if(LPNS.length)render();
+}
+
+// ===== Pedido =====
+$('fPed').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  try{
+    const rows=await readSheet(f);
+    if(!rows.length||!('ORDEN' in rows[0])||!('PRODUCTO' in rows[0])||!('CANTIDAD' in rows[0]))throw new Error('Faltan columnas ORDEN / PRODUCTO / CANTIDAD');
+    PED=rows.filter(r=>norm(r.PRODUCTO)&&num(r.CANTIDAD)>0);
+    const ords=new Set(PED.map(r=>String(r.ORDEN))),falta=['HNAME','AORD','HCUST'].filter(c=>!(c in rows[0]));
+    $('stPed').innerHTML='<span class="text-emerald-700 font-bold">'+PED.length+' líneas</span> en <span class="font-bold">'+ords.size+' orden(es)</span>.'+(falta.length?' <span class="text-amber-600 font-semibold">Faltan columnas para el LPN: '+falta.join(', ')+'.</span>':'');
+    $('badgePed').className='px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300';$('badgePed').textContent='Cargado';
+  }catch(x){
+    PED=[];$('stPed').innerHTML='<span class="text-rose-600 font-semibold">Error: '+esc(x.message)+'</span>';
+    $('badgePed').className='px-2 py-0.5 rounded text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-300';$('badgePed').textContent='Inválido';
+  }
+  refresh();msgCfg()};
+
+const PLA_COLS=['ORDEN','HCUST','CLIENTE','DIR','CODZON','UBIGEO','HSHIP','PEDIDO','FECHA','FECHA CITA','HORA','ALM','UBIC','CHK','PRODUCTO','DESCRIPCION','COD.EAN','DUP','ALOT','LOTE CLIENTE','LANALIS','EXPIRA','EXPDTE','CANTIDAD','CMFTXC','FACTOR DE EMPAQUE','CAJAS','CSALDO'];
+$('bPlaVacia').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([PLA_COLS]),'Hoja1');XLSX.writeFile(wb,'PLANTILLA_PEDIDOS.xls',{bookType:'biff8'})};
+
+// <<DIVIDIR
+// Motor de división. Función pura: no toca la pantalla.
+// Cada orden se separa por TIPO_ENVASE; cada tipo se llena hasta el volumen de su caja.
+function dividir(P){
+  const {PED,MAE,caps,factor}=P,E=1e-9,ERR=[],LPNS=[];
+  const vistos=new Set(),aviso=(k,m)=>{if(!vistos.has(k)){vistos.add(k);ERR.push(m)}};
+  const orders=[],idx={};
+  PED.forEach(r=>{const k=String(r.ORDEN);if(!(k in idx)){idx[k]=orders.length;orders.push({k,rows:[]})}orders[idx[k]].rows.push(r)});
+  const NOMBRE={FRASCO:'Caja para frasco',CAJA:'Caja para caja'};
+  orders.forEach(o=>{
+    const head=o.rows[0],grupos={FRASCO:[],CAJA:[]};
+    o.rows.forEach(r=>{
+      const code=norm(r.PRODUCTO),m=MAE[code];
+      if(!m){ERR.push('Orden '+o.k+': el código '+code+' no está en la maestra (omitido).');return}
+      if(m.tipo!=='FRASCO'&&m.tipo!=='CAJA'){ERR.push('Orden '+o.k+': el código '+code+' no tiene TIPO_ENVASE FRASCO o CAJA en la maestra (omitido).');return}
+      if(!(m.vol>0)){ERR.push('Orden '+o.k+': el código '+code+' tiene volumen 0 en la maestra (omitido).');return}
+      grupos[m.tipo].push({r,code,uv:m.vol*factor});
+    });
+    ['FRASCO','CAJA'].forEach(tipo=>{
+      const cap=caps[tipo];let cur=null;
+      const nuevo=()=>{cur={orden:o.k,head,lpn:'',lines:[],vol:0,tipo,caja:NOMBRE[tipo],cap};LPNS.push(cur)};
+      grupos[tipo].forEach(({r,code,uv})=>{
+        const f=Math.max(1,num(r['FACTOR DE EMPAQUE'])||1);
+        let u=num(r.CANTIDAD),partido=false;const maxU=Math.floor((cap+E)/uv);
+        while(u>0){
+          if(!cur)nuevo();
+          const fit=Math.floor((cap-cur.vol+E)/uv);
+          if(fit>=u){cur.lines.push({r,code,units:u,vol:u*uv,parte:partido});cur.vol+=u*uv;u=0;break}
+          if(maxU>=u&&cur.lines.length){nuevo();continue} // la línea entra entera en un LPN vacío
+          let take=Math.floor(fit/f)*f;                     // si se parte, en múltiplos del factor de empaque
+          if(take<=0){if(cur.lines.length){nuevo();continue}
+            // el factor de empaque no cabe en un LPN vacío: se divide por unidades sin pasar el volumen de la caja
+            if(fit>=1){take=Math.min(u,fit);aviso(o.k+'|'+code+'|f','Orden '+o.k+': '+code+' tiene factor de empaque ('+f+') que no cabe en una caja; se dividió por unidades.')}
+            else{take=1;aviso(o.k+'|'+code+'|u','Orden '+o.k+': una unidad de '+code+' ya supera el volumen de la caja; se asignó 1 unidad por LPN.')}}
+          take=Math.min(take,u);partido=true;
+          cur.lines.push({r,code,units:take,vol:take*uv,parte:true});cur.vol+=take*uv;u-=take;
+        }
+      });
+    });
+  });
+  const tot={},pos={};
+  LPNS.forEach(l=>{tot[l.orden]=(tot[l.orden]||0)+1});
+  LPNS.forEach(l=>{pos[l.orden]=(pos[l.orden]||0)+1;l.n=pos[l.orden];l.of=tot[l.orden];l.lpn=lpnBase(l.head)+'-'+l.n});
+  return {LPNS,ERR};
+}
+// DIVIDIR>>
+
+function calcular(){
+  const caps={FRASCO:num($('capF').value),CAJA:num($('capC').value)};
+  if(!(caps.FRASCO>0)||!(caps.CAJA>0)){alert('Completa el volumen de la caja para frasco y de la caja para caja.');return}
+  const R=dividir({PED,MAE,caps,factor:parseFloat($('unid').value)||1e-6});
+  LPNS=R.LPNS;ERR=R.ERR;SAVED=false;
+  render();
+}
+$('bCalc').onclick=calcular;
+
+// ===== Resultados =====
+function setHis(){
+  $('bHis').innerHTML=SAVED?'<i data-lucide="check" class="w-4 h-4"></i> Guardado en histórico':'<i data-lucide="cloud-upload" class="w-4 h-4"></i> Guardar en histórico';
+  $('bHis').disabled=!(LPNS.length&&CFG.ok&&!SAVED);
+}
+function render(){
+  $('res').classList.remove('hide');$('acciones').classList.toggle('hide',!LPNS.length);
+  const tu=LPNS.reduce((s,l)=>s+l.lines.reduce((a,x)=>a+x.units,0),0);
+  const nF=LPNS.filter(l=>l.tipo==='FRASCO').length,nC=LPNS.filter(l=>l.tipo==='CAJA').length;
+  const kpi=(t,v,s,ic,col)=>'<div class="bg-white p-5 rounded-xl border border-slate-200/90 shadow-sm flex items-center justify-between"><div><span class="text-xs font-semibold text-slate-500">'+t+'</span><div class="text-3xl font-extrabold text-slate-900 mt-1 font-mono">'+v+'</div><span class="text-xs text-slate-500">'+s+'</span></div><div class="w-12 h-12 rounded-xl '+col+' flex items-center justify-center"><i data-lucide="'+ic+'" class="w-6 h-6"></i></div></div>';
+  $('kpis').innerHTML=
+    kpi('LPN generados',LPNS.length,'bultos de picking','package','bg-brand-50 text-brand-700')+
+    kpi('Unidades asignadas',tu.toLocaleString('es-PE'),'en '+new Set(LPNS.map(l=>l.orden)).size+' orden(es)','hash','bg-indigo-50 text-indigo-700')+
+    kpi('Caja para frasco',nF,'LPN de frascos','box','bg-emerald-50 text-emerald-700')+
+    kpi('Caja para caja',nC,'LPN de cajas','archive','bg-amber-50 text-amber-700');
+  $('alerts').innerHTML=ERR.length?'<div class="bg-amber-50 border border-amber-200/80 rounded-xl p-4 text-amber-900 text-xs shadow-sm"><div class="flex items-center gap-2 font-bold mb-1.5"><i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600"></i>Observaciones ('+ERR.length+')</div><ul class="list-disc list-inside space-y-1 font-mono text-amber-800">'+ERR.map(e=>'<li>'+esc(e)+'</li>').join('')+'</ul></div>':'';
+  $('lpns').innerHTML=LPNS.map(l=>{
+    const pct=l.cap>0?l.vol/l.cap*100:0,alto=pct>95;
+    const tipoCls=l.tipo==='FRASCO'?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-800';
+    return '<div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">'+
+      '<div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">'+
+        '<div class="flex flex-wrap items-center gap-3"><span class="font-mono text-sm font-bold text-slate-900 px-2.5 py-1 bg-white border border-slate-200 rounded-lg">'+esc(l.lpn)+'</span>'+
+        '<span class="text-xs text-slate-500">Orden <strong class="text-slate-800 font-mono">'+esc(l.orden)+'</strong> · Bulto <strong class="text-slate-700">'+l.n+'</strong> de '+l.of+'</span>'+
+        '<span class="px-1.5 py-0.5 rounded text-xs font-semibold '+tipoCls+'">'+esc(l.caja)+'</span></div>'+
+        '<div class="flex items-center gap-3"><span class="text-xs font-mono font-bold text-slate-800">'+l.vol.toFixed(4)+'</span><span class="text-xs text-slate-500">/ '+l.cap+'</span>'+
+        '<span class="text-xs font-mono font-bold px-2 py-0.5 rounded-full '+(alto?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')+'">'+pct.toFixed(1)+'%</span></div></div>'+
+      '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500"><th class="py-2 px-4 font-semibold">Código</th><th class="px-2 font-semibold">Descripción</th><th class="px-2 text-right font-semibold">Unidades</th><th class="px-4 text-right font-semibold">Volumen</th></tr></thead><tbody>'+
+      l.lines.map(x=>'<tr class="border-t border-slate-100"><td class="py-1.5 px-4 font-mono">'+esc(x.code)+(x.parte?' <span class="text-amber-600" title="Línea partida entre LPN">(parte)</span>':'')+'</td><td class="px-2">'+esc(x.r.DESCRIPCION||(MAE[x.code]||{}).desc||'')+'</td><td class="px-2 text-right font-mono">'+x.units.toLocaleString('es-PE')+'</td><td class="px-4 text-right font-mono">'+x.vol.toFixed(5)+'</td></tr>').join('')+
+      '</tbody></table></div></div>';
+  }).join('');
+  setHis();if(window.lucide)lucide.createIcons();
+}
+
+function pdf(L,nombre,preview){
+  L=Array.isArray(L)?L:LPNS;
+  const sin=L.length>0&&L.every(l=>l.lpn===SINLPN);   // picking igual al normal pero sin columna, subtotales ni conteo de LPN
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'});
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight();
+  const now=new Date(),hh=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const pages=[];
+  const grupos=[];const gi={};
+  L.forEach(l=>{if(!(l.orden in gi)){gi[l.orden]=grupos.length;grupos.push({k:l.orden,head:l.head,lpns:[]})}grupos[gi[l.orden]].lpns.push(l)});
+  grupos.forEach((g,i)=>{
+    if(i>0)doc.addPage();
+    const h=g.head;
+    const cabecera=()=>{
+      pages.push({k:g.k,pg:doc.getNumberOfPages()});
+      doc.setTextColor(200,16,46);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('signia',30,38);
+      doc.setTextColor(0);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.text('UR2100013R',30,50);
+      doc.setFontSize(9);
+      [['Nro.Pedido',h.ORDEN+' - '+h.PEDIDO],['Cliente',h.HCUST+' '+h.CLIENTE],['Direccion',String(h.DIR||'').trim()],['Ubigeo',(h.UBIGEO||'')+'      '+(h.HSHIP||'')]]
+        .forEach((p,k)=>{doc.text(p[0],30,64+k*12);doc.text(String(p[1]),84,64+k*12)});
+      doc.setFontSize(14);doc.text('Picking Standard - Por corporativo',330,40);
+      doc.setFontSize(9);if(!sin)doc.text('Total LPN del pedido: '+g.lpns.length,330,60);
+      doc.text('Fecha:  '+d8(h.FECHA),650,38);doc.text('Zona:  '+(h.CODZON||''),740,38);
+      doc.text('Hora:  '+hh,650,50);
+      doc.text('Fecha de Cita  '+d8(h['FECHA CITA']),520,66);doc.text('Hora  '+(h.HORA||''),650,66);
+      doc.setLineWidth(.5);doc.line(30,116,W-30,116);
+      doc.setFontSize(8);
+      doc.text('Cantidad - EQP',30,H-52);doc.text('Items x Despachar',30,H-38);
+      doc.text('Sacador:',130,H-52);doc.line(170,H-50,400,H-50);doc.text('Hora Inicio',130,H-38);doc.line(190,H-36,260,H-36);doc.text('Hora Final:',275,H-38);doc.line(320,H-36,400,H-36);
+      doc.text('Chequeador:',440,H-52);doc.line(490,H-50,740,H-50);doc.text('Hora Inicio',440,H-38);doc.line(490,H-36,560,H-36);doc.text('Hora Final:',600,H-38);doc.line(645,H-36,715,H-36);
+      doc.text('Bultos:',440,H-24);doc.line(490,H-22,740,H-22);
+    };
+    let TP=0,TC=0,TS=0;const body=[];
+    g.lpns.forEach(l=>{
+      let tp=0,tc=0,ts=0;
+      l.lines.forEach(x=>{const f=num(x.r['FACTOR DE EMPAQUE'])||1,c=x.cj!==undefined?x.cj:Math.floor(x.units/f),s=x.sd!==undefined?x.sd:x.units-c*f;tp+=x.units;tc+=c;ts+=s;
+        body.push([l.lpn,x.r.ALM,String(x.r.UBIC)+' '+(x.r.CHK||''),x.code,x.r.DESCRIPCION,x.r['COD.EAN'],x.r['LOTE CLIENTE'],exp8(x.r.EXPIRA),f2(x.units),f2(f),f2(c),String(s)])});
+      TP+=tp;TC+=tc;TS+=ts;
+      const st={fontStyle:'bold',fillColor:[238,240,244],textColor:0};
+      if(!sin)body.push([{content:'Subtotal LPN '+l.lpn+(l.caja?'  ·  '+l.caja:''),colSpan:8,styles:{...st,halign:'right'}},{content:f2(tp),styles:{...st,halign:'right'}},{content:'',styles:st},{content:f2(tc),styles:{...st,halign:'right'}},{content:String(ts),styles:{...st,halign:'right'}}]);
+    });
+    doc.autoTable({startY:120,margin:{left:30,right:30,top:120,bottom:70},theme:'plain',
+      head:[(sin?[]:['LPN']).concat(['Alm','Ubic','Producto','Descripción','Cod.EAN','Lot.Cliente','Fec.Exp','Cant Picking','X Empaq','N°Cajas','Und.Saldo'])],body:sin?body.map(r=>r.slice(1)):body,
+      foot:[(sin?[]:['']).concat(['','','','','','','Total Cantidad del Pedido',f2(TP),'',f2(TC),f2(TS)])],showFoot:'lastPage',
+      styles:{fontSize:8,cellPadding:{top:3,bottom:3,left:3,right:3},overflow:'ellipsize'},
+      headStyles:{fontStyle:'normal'},footStyles:{fontStyle:'normal',fillColor:false,textColor:0},
+      columnStyles:sin?{0:{cellWidth:26},1:{cellWidth:50},2:{cellWidth:84},3:{cellWidth:252},4:{cellWidth:68},5:{cellWidth:58},6:{cellWidth:46},7:{cellWidth:62,halign:'right'},8:{cellWidth:46,halign:'right'},9:{cellWidth:42,halign:'right'},10:{cellWidth:48,halign:'right'}}:{0:{cellWidth:88,fontStyle:'bold'},1:{cellWidth:26},2:{cellWidth:50},3:{cellWidth:84},4:{cellWidth:164},5:{cellWidth:68},6:{cellWidth:58},7:{cellWidth:46},8:{cellWidth:62,halign:'right'},9:{cellWidth:46,halign:'right'},10:{cellWidth:42,halign:'right'},11:{cellWidth:48,halign:'right'}},
+      didDrawPage:cabecera});
+  });
+  const total={};pages.forEach(p=>{total[p.k]=(total[p.k]||0)+1});const cnt={};
+  pages.forEach(p=>{cnt[p.k]=(cnt[p.k]||0)+1;doc.setPage(p.pg);doc.setFontSize(9);doc.setTextColor(0);
+    const t='Página '+cnt[p.k]+' de '+total[p.k];doc.text(t,560,38);doc.text(t,W-90,H-52)});
+  if(preview)return doc.output('bloburl');
+  doc.save((nombre||'Picking_LPN_')+L[0].orden+(grupos.length>1?'_y_otros':'')+'.pdf');
+}
+
+
+function detalleXls(){
+  const out=[];LPNS.forEach(l=>l.lines.forEach(x=>out.push({ORDEN:l.orden,PEDIDO:x.r.PEDIDO,LPN:l.lpn,N_CAJA:l.n,TOTAL_CAJAS:l.of,TIPO_CAJA:l.caja,CODIGO:x.code,DESCRIPCION:x.r.DESCRIPCION,LOTE:x.r['LOTE CLIENTE'],EXPIRA:x.r.EXPIRA,CANTIDAD:x.units,VOLUMEN:+x.vol.toFixed(6)})));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(out),'DETALLE');
+  XLSX.writeFile(wb,'DETALLE_LPN_ESTILOS.xls',{bookType:'biff8'});
+}
+$('bPdf').onclick=()=>{if(LPNS.length)pdf(LPNS,'Picking_LPN_ESTILOS_')};
+$('bPrev').onclick=()=>{if(LPNS.length)window.open(pdf(LPNS,'',true))};
+$('bXls').onclick=()=>{if(LPNS.length)detalleXls()};
+
+// ===== Guardar en HISTORICO_LPN (25 columnas, mismo orden que la hoja) =====
+async function guardarHistorico(){
+  if(!LPNS.length||!CFG.ok||SAVED)return;
+  const p=n=>String(n).padStart(2,'0'),t=new Date(),T=v=>String(v==null?'':v);
+  const ts=t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())+':'+p(t.getSeconds());
+  const rows=[];
+  LPNS.forEach(l=>l.lines.forEach(x=>{const r=x.r;
+    rows.push([ts,T(l.orden),T(r.PEDIDO),l.lpn,x.code,T(r['LOTE CLIENTE']),T(r.EXPIRA),x.units,
+      T(r.HCUST),T(r.CLIENTE),T(r.DIR).trim(),T(r.CODZON),T(r.UBIGEO),T(r.HSHIP),T(r.FECHA),T(r['FECHA CITA']),T(r.HORA),
+      T(r.ALM),T(r.UBIC),T(r.CHK),T(r.DESCRIPCION),T(r['COD.EAN']),num(r['FACTOR DE EMPAQUE'])||1,l.n,l.of])}));
+  $('bHis').disabled=true;$('bHis').textContent='Guardando…';
+  try{
+    const d=await (await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rows,sinLpn:true})})).json();
+    if(!d.ok){
+      throw new Error(d.error||'error desconocido');
+    }
+    SAVED=true;
+    pill('ok','Histórico guardado');
+    $('stCfg').innerHTML='<span class="text-emerald-700 font-bold">Guardado: '+d.guardadas+' filas en HISTORICO_LPN.</span>';
+  }catch(x){alert('No se guardó en el histórico:\n'+x.message)}
+  setHis();if(window.lucide)lucide.createIcons();
+}
+$('bHis').onclick=guardarHistorico;
+
+// ================== PEDIDOS (consultas, reimpresión y etiquetas desde el histórico) ==================
+function fmtExp(v){const t=String(v==null?'':v).trim();if(!t)return '';let m;
+  if((m=t.match(/^(\d{4})(\d{2})(\d{2})$/)))return m[3]+'/'+m[2]+'/'+m[1];
+  if((m=t.match(/^(\d{4})-(\d{2})-(\d{2})/)))return m[3]+'/'+m[2]+'/'+m[1];
+  if((m=t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/)))return m[1].padStart(2,'0')+'/'+m[2].padStart(2,'0')+'/'+m[3];
+  return t}
+function detalle(){
+  const out=[];
+  LPNS.forEach(l=>l.lines.forEach(x=>out.push({
+    ORDEN:l.orden,
+    PEDIDO:x.r.PEDIDO,
+    LPN:l.lpn,
+    N_CAJA:l.n,
+    CODIGO:x.code,
+    LOTE:x.r['LOTE CLIENTE'],
+    EXPIRA:x.r.EXPIRA,
+    CANTIDAD:x.units
+  })));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(out,{header:['ORDEN','PEDIDO','LPN','N_CAJA','CODIGO','LOTE','EXPIRA','CANTIDAD']}),'DETALLE');
+  XLSX.writeFile(wb,'DETALLE_PEDIDOS_LPN.xls',{bookType:'biff8'});
+}
+
+// Resumen por pedido / código / lote: LPN de cajas master (conteo) y, en una segunda línea, el saldo
+function empaqueRows(L){
+  const g={},ord=[];
+  L.forEach(l=>l.lines.forEach(x=>{
+    const r=x.r,k=[l.orden,r.PEDIDO,x.code,r['LOTE CLIENTE'],r.EXPIRA].join('||');
+    if(!g[k]){g[k]={ORDEN:l.orden,PEDIDO:r.PEDIDO,CODIGO:x.code,LOTE:r['LOTE CLIENTE'],EXPIRA:r.EXPIRA,f:num(r['FACTOR DE EMPAQUE'])||0,u:0};ord.push(g[k])}
+    g[k].u+=x.units;
+  }));
+  const out=[];
+  ord.forEach(o=>{
+    const base={ORDEN:o.ORDEN,PEDIDO:o.PEDIDO,CODIGO:o.CODIGO,LOTE:o.LOTE,EXPIRA:o.EXPIRA};
+    if(o.f<=1){out.push({...base,TIPO:'SIN FACTOR',CANT_LPN:'',TOTAL_UNIDADES:o.u,FACTOR_EMPAQUE:o.f||''});return}
+    const nb=Math.floor(o.u/o.f),sd=o.u-nb*o.f;
+    if(nb>0)out.push({...base,TIPO:'CAJA MASTER',CANT_LPN:nb,TOTAL_UNIDADES:nb*o.f,FACTOR_EMPAQUE:o.f});
+    if(sd>0)out.push({...base,TIPO:'SALDO',CANT_LPN:1,TOTAL_UNIDADES:sd,FACTOR_EMPAQUE:o.f});
+  });
+  return out;
+}
+const COLS_EMP=['ORDEN','PEDIDO','CODIGO','LOTE','EXPIRA','TIPO','CANT_LPN','TOTAL_UNIDADES','FACTOR_EMPAQUE'];
+function resumenEmpaque(){
+  const out=empaqueRows(LPNS);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(out,{header:COLS_EMP}),'RESUMEN');
+  XLSX.writeFile(wb,'RESUMEN_EMPAQUE_LPN.xls',{bookType:'biff8'});
+}
+
+function plantilla(){
+  const out=[];
+  LPNS.forEach(l=>l.lines.forEach(x=>{
+    const o={};PLA_COLS.forEach(c=>o[c]=(x.r[c]===undefined?'':x.r[c]));
+    const f=num(x.r['FACTOR DE EMPAQUE'])||1,c=x.cj!==undefined?x.cj:Math.floor(x.units/f);
+    o.CANTIDAD=x.units;
+    o.CAJAS=c;
+    o.CSALDO=x.sd!==undefined?x.sd:x.units-c*f;
+    out.push(o);
+  }));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(out,{header:PLA_COLS}),'Hoja1');
+  XLSX.writeFile(wb,'PLANTILLA_PEDIDOS.xls',{bookType:'biff8'});
+}
+
+function reconstruir(header,rows){
+  ['ORDEN','LPN','CODIGO','CANTIDAD','CLIENTE','FACTOR DE EMPAQUE'].forEach(c=>{if(header.indexOf(c)<0)throw new Error('el histórico no tiene la columna '+c+'; actualiza el script y guarda de nuevo')});
+  const L=[],mapa={};
+  rows.forEach(a=>{
+    const r={};header.forEach((h,i)=>r[h]=a[i]);
+    r['LOTE CLIENTE']=r.LOTE;
+    const k=r.ORDEN+'|'+r.LPN;
+    if(!mapa[k]){mapa[k]={orden:String(r.ORDEN),head:r,lpn:String(r.LPN),lines:[],vol:0};L.push(mapa[k])}
+    mapa[k].lines.push({r,code:String(r.CODIGO),units:num(r.CANTIDAD),vol:0,parte:false});
+  });
+  return L;
+}
+const COLS_DET=['PEDIDO','DOCUMENTO','CLIENTE','LPN','CAJA','CODIGO','DESCRIPCION','EAN','LOTE','EXPIRA','CANTIDAD'];
+function reporteRows(L,all){
+  const T=v=>String(v==null?'':v).trim();
+  all=all||L;const cnt={},mapa={};
+  all.forEach(l=>{cnt[l.orden]=(cnt[l.orden]||0)+1;mapa[l.orden+'|'+l.lpn]=cnt[l.orden]});
+  const out=[];
+  L.forEach(l=>l.lines.forEach(x=>{const r=x.r;out.push({
+    PEDIDO:T(l.orden),DOCUMENTO:T(r.PEDIDO),CLIENTE:T(r.CLIENTE),LPN:l.lpn,
+    CAJA:(Number(r.CAJA)>0?Number(r.CAJA):mapa[l.orden+'|'+l.lpn]),
+    CODIGO:T(x.code),DESCRIPCION:T(r.DESCRIPCION),EAN:T(r['COD.EAN']),LOTE:T(r['LOTE CLIENTE']!==undefined&&r['LOTE CLIENTE']!==''?r['LOTE CLIENTE']:r.ALOT),EXPIRA:fmtExp(r.EXPIRA),CANTIDAD:x.units})}));
+  return out;
+}
+function consultaHist(p,rowsFn,cols,archivo){
+  const g=sfx=>$(p+sfx);let L=[],ROWS=[],ld='',lh='';
+  const nomCli=l=>String(l.head.CLIENTE==null?'':l.head.CLIENTE).trim();
+  const pintar=()=>{
+    const cli=g('Cli').value,LL=cli?L.filter(l=>nomCli(l)===cli):L;
+    ROWS=rowsFn(LL,L);g('Xls').disabled=!ROWS.length;
+    const MAX=100;
+    g('Tabla').innerHTML=ROWS.length?`
+      <table class="w-full text-left text-xs border-collapse">
+        <thead class="sticky top-0"><tr class="bg-slate-100 text-xs font-bold text-slate-500 uppercase tracking-wider border-b border-slate-200">
+          ${cols.map(c=>'<th class="py-2.5 px-4 whitespace-nowrap">'+esc(c)+'</th>').join('')}
+        </tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          ${ROWS.slice(0,MAX).map(r=>'<tr class="hover:bg-slate-50 transition-colors">'+cols.map(c=>'<td class="py-2 px-4 font-mono text-slate-700 whitespace-nowrap">'+esc(r[c])+'</td>').join('')+'</tr>').join('')}
+        </tbody>
+      </table>${ROWS.length>MAX?'<div class="p-3 text-xs text-amber-700 bg-amber-50">Vista previa de las primeras '+MAX+' filas; el Excel incluye las '+ROWS.length+'.</div>':''}`:'';
+    const ords=new Set(LL.map(l=>l.orden)).size;
+    g('St').innerHTML=ROWS.length?'<span class="text-emerald-700 font-bold">'+ROWS.length+' filas</span> · '+ords+' orden(es) · '+LL.length+' LPN'+(cli?' · cliente: '+esc(cli):''):'<span class="text-amber-600 font-semibold">Sin datos para ese filtro.</span>';
+  };
+  async function buscar(){
+    const st=g('St'),campo=g('Campo').value,d=g('Desde').value.trim(),h=g('Hasta').value.trim()||d;
+    L=[];ROWS=[];g('Tabla').innerHTML='';g('Xls').disabled=true;g('Cli').innerHTML='<option value="">Todos los clientes</option>';
+    if(!APPS_URL){st.innerHTML='<span class="text-rose-600">Falta conectar el Sheet (APPS_URL vacía).</span>';return}
+    if(!d||isNaN(Number(d))||isNaN(Number(h))){st.innerHTML='<span class="text-rose-600">Escribe un número válido en Desde (y en Hasta si usas rango).</span>';return}
+    st.innerHTML='<span class="text-indigo-600">Consultando base histórica de pedidos...</span>';g('Buscar').disabled=true;
+    try{
+      const q='?action=historico&campo='+encodeURIComponent(campo)+'&desde='+encodeURIComponent(d)+'&hasta='+encodeURIComponent(h)+'&t='+Date.now();
+      const res=await fetch(APPS_URL+q,{cache:'no-store'}),j=await res.json();
+      if(!j.ok)throw new Error(j.error||'respuesta inválida');
+      if(!j.rows.length){st.innerHTML='<span class="text-amber-600 font-semibold">No se encontraron pedidos en ese rango.</span>'}
+      else{
+        L=reconstruir(j.header,j.rows);ld=d;lh=h;
+        const cs=[...new Set(L.map(nomCli))].filter(Boolean).sort();
+        g('Cli').innerHTML='<option value="">Todos los clientes ('+cs.length+')</option>'+cs.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('');
+        pintar();
+      }
+    }catch(x){st.innerHTML='<span class="text-rose-600 font-bold">Error de búsqueda: '+esc(x.message)+'</span>'}
+    g('Buscar').disabled=false;
+  }
+  g('Buscar').onclick=buscar;g('Cli').onchange=pintar;
+  [g('Desde'),g('Hasta')].forEach(el=>el.addEventListener('keydown',e=>{if(e.key==='Enter')buscar()}));
+  g('Xls').onclick=()=>{
+    if(!ROWS.length)return;
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(ROWS,{header:cols}),archivo.slice(0,31));
+    XLSX.writeFile(wb,archivo+'_'+ld+(lh!==ld?'_a_'+lh:'')+'.xls',{bookType:'biff8'});
+  };
+}
+const C128P=['212222','222122','222221','121223','121322','131222','122213','122312','132212','221213','221312','231212','112232','122132','122231','113222','123122','123221','223211','221132','221231','213212','223112','312131','311222','321122','321221','312212','322112','322211','212123','212321','232121','111323','131123','131321','112313','132113','132311','211313','231113','231311','112133','112331','132131','113123','113321','133121','313121','211331','231131','213113','213311','213131','311123','311321','331121','312113','312311','332111','314111','221411','431111','111224','111422','121124','121421','141122','141221','112214','112412','122114','122411','142112','142211','241211','221114','413111','241112','134111','111242','121142','121241','114212','124112','124211','411212','421112','421211','212141','214121','412121','111143','111341','131141','114113','114311','411113','411311','113141','114131','311141','411131','211412','211214','211232','2331112'];
+// Devuelve los anchos (en módulos) alternando barra/espacio, empezando por barra. Subconjuntos B y C con cambio automático.
+function code128(txt){
+  txt=String(txt).replace(/[^\x20-\x7e]/g,'-');
+  const v=[];let mode='',i=0;
+  const run=k=>{let n=0;while(k+n<txt.length&&txt.charCodeAt(k+n)>=48&&txt.charCodeAt(k+n)<=57)n++;return n};
+  while(i<txt.length){
+    const r=run(i);
+    if(r>=4){
+      let n=r;
+      if(mode!=='C'){
+        if(r%2===1){if(mode===''){v.push(104);mode='B'}v.push(txt.charCodeAt(i)-32);i++;n--}
+        v.push(mode===''?105:99);mode='C';
+      }
+      for(let k=0;k<n;k+=2)v.push(parseInt(txt.substr(i+k,2),10));
+      i+=n;
+    }else{
+      if(mode==='')v.push(104);else if(mode==='C')v.push(100);
+      mode='B';v.push(txt.charCodeAt(i)-32);i++;
+    }
+  }
+  let sum=v[0];for(let k=1;k<v.length;k++)sum+=v[k]*k;
+  v.push(sum%103);v.push(106);
+  return v.map(c=>C128P[c]).join('').split('').map(Number);
+}
+
+let LOGO=null;
+function dibujarEtiqueta(doc,l,o){
+  const W=100,H=64,mx=4,h=l.head;
+  // variante con EAN (Aruma): las filas se compactan para que entre EAN antes del código de barras
+  const Y=o.codigo?{c1:11,c2:8,b:18.2,d:25.4,k:32.6,bar:35.5,bh:10.5}:{c1:14,c2:9.5,b:21.5,d:29,bar:33.5,bh:11.5};
+  let cli=String(h.CLIENTE==null?'':h.CLIENTE).trim().replace(/\s+/g,' ');
+  if(o.sinSA)cli=cli.replace(/[\s,]+(S\.?\s?A\.?\s?C\.?|S\.?\s?A\.?|S\.?\s?R\.?\s?L\.?|E\.?\s?I\.?\s?R\.?\s?L\.?)\s*$/i,'').trim();
+  const und=l.lines.reduce((a,x)=>a+x.units,0);
+  const undTxt=Number.isInteger(und)?String(und):String(+und.toFixed(2));
+  doc.setTextColor(0);doc.setFillColor(0);
+  // filas de datos: rótulo + valor que se reduce solo si no cabe
+  const fila=(y,rot,val,fmax)=>{
+    doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(rot,mx,y);
+    const x=mx+doc.getTextWidth(rot)+2,disp=W-mx-x;let fs=fmax;
+    doc.setFontSize(fs);while(fs>7&&doc.getTextWidth(val)>disp){fs-=0.5;doc.setFontSize(fs)}
+    doc.text(val,x,y);
+  };
+  // CLIENTE: una línea si cabe con letra de al menos 12 pt; si no, pasa a dos líneas
+  const ajusta=(t,maxW)=>{const ps=t.split(' '),ls=[];let cur='';ps.forEach(p=>{const c=cur?cur+' '+p:p;if(cur&&doc.getTextWidth(c)>maxW){ls.push(cur);cur=p}else cur=c});if(cur)ls.push(cur);return ls};
+  (()=>{
+    const rot='CLIENTE:';
+    doc.setFont('helvetica','bold');doc.setFontSize(15);
+    const x=mx+doc.getTextWidth(rot)+2,disp=W-mx-x;
+    let fs=19;doc.setFontSize(fs);
+    while(fs>12&&doc.getTextWidth(cli)>disp){fs-=0.5;doc.setFontSize(fs)}
+    if(doc.getTextWidth(cli)<=disp){doc.setFontSize(15);doc.text(rot,mx,Y.c1);doc.setFontSize(fs);doc.text(cli,x,Y.c1);return}
+    let f2=14,ls=[];
+    for(;f2>=8;f2-=0.5){doc.setFontSize(f2);ls=ajusta(cli,disp);if(ls.length<=2)break}
+    doc.setFontSize(15);doc.text(rot,mx,Y.c2);doc.setFontSize(f2);
+    ls.slice(0,2).forEach((t,i)=>doc.text(t,x,Y.c2+i*5));
+  })();
+  fila(Y.b,'BPCS:',String(h.ORDEN),21);
+  fila(Y.d,'DOCUMENTO:',String(h.PEDIDO),21);
+  if(o.codigo){const cs=[...new Set(l.lines.map(x=>String(x.r['COD.EAN']||'').trim()||String(x.code).trim()))];fila(Y.k,'EAN:',cs.length===1?cs[0]:'VARIOS ('+cs.length+')',21)}
+  // código de barras Code 128 centrado
+  const bars=code128(l.lpn),mods=bars.reduce((a,b)=>a+b,0);
+  const mod=Math.min(o.mod,(W-2*mx-2)/mods);   // el ancho de módulo nunca baja de lo pedido salvo que no quepa
+  const bw=mods*mod;let x=(W-bw)/2;
+  bars.forEach((a,i)=>{if(i%2===0)doc.rect(x,Y.bar,a*mod,Y.bh,'F');x+=a*mod});
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(String(l.lpn),W/2,52,{align:'center'});
+  // esquina inferior izquierda: logo o texto de marca
+  if(LOGO&&LOGO.data){
+    const bwx=40,bhx=9,k=Math.min(bwx/LOGO.w,bhx/LOGO.h),iw=LOGO.w*k,ih=LOGO.h*k;
+    doc.addImage(LOGO.data,'PNG',mx,61.5-ih,iw,ih,'logo','FAST');
+  }else{
+    const t=($('etqMarca').value||'').trim();
+    if(t){doc.setFont('helvetica','bold');let fs=20;doc.setFontSize(fs);while(fs>8&&doc.getTextWidth(t)>46){fs-=0.5;doc.setFontSize(fs)}doc.text(t,mx,61)}
+  }
+  // unidades, abajo a la derecha
+  doc.setFont('helvetica','bold');doc.setFontSize(15);
+  const uw=doc.getTextWidth('UND');doc.text('UND',W-mx,61,{align:'right'});
+  doc.setFontSize(28);doc.text(undTxt,W-mx-uw-2,61,{align:'right'});
+}
+function etiquetasDoc(L,conCodigo){
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:[100,64]});
+  const o={mod:parseFloat($('etqMod').value)||0.5,sinSA:$('etqSinSA').checked,codigo:!!conCodigo};
+  L.forEach((l,i)=>{if(i>0)doc.addPage([100,64],'landscape');dibujarEtiqueta(doc,l,o)});
+  return doc;
+}
+const dsBtn='px-3 py-2 text-sm font-semibold rounded-lg border border-slate-200 hover:bg-slate-100';
+const q2=async a=>{const j=await (await fetch(APPS_URL+'?action='+a+'&t='+Date.now(),{cache:'no-store'})).json();if(!j.ok)throw new Error(j.error||'respuesta inválida');return j};
+const inpC='border border-slate-200 rounded-lg px-3 py-2 text-sm w-32';
+const bx=(id,t)=>`<button id="${id}" type="button" disabled class="${dsBtn} disabled:opacity-40">${t}</button>`;
+function stMsg(p,t,err){const e=$(p+'St');e.textContent=t;e.className='text-xs '+(err?'text-rose-600 font-semibold':'text-slate-500')}
+const SEC='bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4';
+const THc='text-left py-2 px-2 text-slate-500';
+const fmtN=n=>Number.isInteger(n)?String(n):String(+Number(n).toFixed(2));
+const CAMPOS='<option value="PEDIDO">N° de Pedido</option><option value="ORDEN">N° de Orden</option>';
+function busBox(p,t,extra){return `<section class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4"><h3 class="font-bold text-slate-900">${t}</h3>
+<div class="flex flex-wrap gap-2 items-center"><select id="${p}Campo" class="border border-slate-200 rounded-lg px-3 py-2 text-sm">${CAMPOS}</select>
+<input id="${p}Desde" placeholder="Desde" class="${inpC}"><input id="${p}Hasta" placeholder="Hasta" class="${inpC}">
+<button id="${p}Buscar" type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white">Buscar</button>${extra}</div>
+<p id="${p}St" class="text-xs text-slate-500"></p><div id="${p}T" class="overflow-x-auto"></div></section>`}
+const consHtml=(p,t,d)=>`<section class="${SEC}"><h3 class="font-bold text-slate-900">${t}</h3><p class="text-xs text-slate-500">${d}</p>
+<div class="flex flex-wrap gap-2 items-center"><select id="${p}Campo" class="border border-slate-200 rounded-lg px-3 py-2 text-sm">${CAMPOS}</select>
+<input id="${p}Desde" placeholder="Desde" class="${inpC}"><input id="${p}Hasta" placeholder="Hasta" class="${inpC}">
+<button id="${p}Buscar" type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white">Buscar</button>
+<select id="${p}Cli" class="border border-slate-200 rounded-lg px-3 py-2 text-sm"><option value="">Todos los clientes</option></select>
+<button id="${p}Xls" type="button" disabled class="${dsBtn} disabled:opacity-40">Descargar XLS</button></div>
+<p id="${p}St" class="text-xs text-slate-500"></p><div id="${p}Tabla" class="overflow-x-auto" style="max-height:30rem;overflow-y:auto"></div></section>`;
+const nuevaVista=(id,html)=>{const v=document.createElement('div');v.id=id;v.className='hide space-y-6';v.innerHTML=html;$('pedidosHold').appendChild(v);return v};
+const histQ=p=>{const c=$(p+'Campo').value,d=$(p+'Desde').value.trim(),h=$(p+'Hasta').value.trim()||d;
+  if(!d||isNaN(+d)||isNaN(+h))throw new Error('Escribe un número válido en Desde (y Hasta si es rango).');
+  return q2('historico&campo='+encodeURIComponent(c)+'&desde='+encodeURIComponent(d)+'&hasta='+encodeURIComponent(h))};
+const tablaLpn=(L,a)=>'<table class="w-full text-xs"><thead><tr><th class="py-2 px-2 w-8"><input type="checkbox" id="'+a+'Todos" checked class="accent-red-600"></th>'+['LPN','Orden','Documento','Cliente','Unidades'].map(x=>`<th class="${THc}">${x}</th>`).join('')+'</tr></thead><tbody class="divide-y divide-slate-100">'+
+  L.slice(0,200).map((l,i)=>`<tr><td class="px-2 py-1.5"><input type="checkbox" data-${a}="${i}" checked class="accent-red-600"></td><td class="px-2 font-mono font-bold">${esc(l.lpn)}</td><td class="px-2 font-mono">${esc(l.head.ORDEN)}</td><td class="px-2 font-mono">${esc(l.head.PEDIDO)}</td><td class="px-2 text-slate-600">${esc(l.head.CLIENTE)}</td><td class="px-2 text-right font-mono">${fmtN(l.lines.reduce((s,x)=>s+x.units,0))}</td></tr>`).join('')+'</tbody></table>'+(L.length>200?'<p class="text-xs text-amber-700 p-2">Se muestran los primeros 200; el PDF incluye todos los marcados.</p>':'');
+
+// ---------- Reimpresión desde histórico ----------
+(function(){
+  nuevaVista('view-regenerar',busBox('rg','Reimpresión desde histórico (picking PDF)',bx('rgPdf','Picking PDF')+bx('rgPrev','Vista previa')+bx('rgXls','Reporte XLS'))+'<iframe id="rgFrame" class="hide w-full border border-slate-200 rounded-lg" style="height:34rem"></iframe>');
+  let L=[];const ok=n=>{$('rgPdf').disabled=$('rgPrev').disabled=$('rgXls').disabled=!n};
+  $('rgBuscar').onclick=async()=>{L=[];ok(0);$('rgT').innerHTML='';$('rgFrame').classList.add('hide');stMsg('rg','Consultando base histórica de pedidos...');
+    try{const j=await histQ('rg');if(!j.rows.length)throw new Error('No se encontraron pedidos en ese rango.');
+      L=reconstruir(j.header,j.rows);const og={};L.forEach(l=>{(og[l.orden]=og[l.orden]||{p:l.head.PEDIDO,c:l.head.CLIENTE,l:[]}).l.push(l.lpn)});
+      $('rgT').innerHTML='<table class="w-full text-xs"><thead><tr>'+['Orden','Pedido','Cliente','LPN'].map(x=>`<th class="${THc}">${x}</th>`).join('')+'</tr></thead><tbody class="divide-y divide-slate-100">'+Object.keys(og).map(o=>`<tr><td class="px-2 py-1.5 font-mono font-bold">${esc(o)}</td><td class="px-2 font-mono">${esc(og[o].p)}</td><td class="px-2 text-slate-600">${esc(og[o].c)}</td><td class="px-2 font-mono text-slate-500">${esc(og[o].l.join(', '))}</td></tr>`).join('')+'</tbody></table>';
+      stMsg('rg',j.rows.length+' registros · '+Object.keys(og).length+' orden(es) · '+L.length+' LPN.');ok(L.length)}
+    catch(e){stMsg('rg','Error: '+e.message,true)}};
+  $('rgPdf').onclick=()=>{if(L.length)pdf(L,'Picking_REGENERADO_')};
+  $('rgPrev').onclick=()=>{if(!L.length)return;$('rgFrame').classList.remove('hide');$('rgFrame').src=pdf(L.filter(l=>l.orden===L[0].orden),'',true)};
+  $('rgXls').onclick=()=>{if(!L.length)return;const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(reporteRows(L,L),{header:COLS_DET}),'REPORTE_LPN');XLSX.writeFile(wb,'REPORTE_LPN_HISTORICO.xls',{bookType:'biff8'})};
+})();
+
+// ---------- Impresión de LPN (etiquetas 100 x 64 mm, Code 128) ----------
+(function(){
+  const sc='border border-slate-200 rounded-lg px-3 py-2 text-sm';
+  nuevaVista('view-etiquetas',busBox('et','Impresión de LPN (etiqueta 100 × 64 mm)',bx('etPdf','Etiquetas PDF')+bx('etPrev','Vista previa')+
+    `<input id="etqMarca" value="KAMILL" title="Texto de marca (esquina inferior)" class="${sc} w-28"><select id="etqMod" title="Ancho del módulo del código de barras (mm)" class="${sc}"><option value="0.5">Módulo 0,5 mm</option><option value="0.4">Módulo 0,4 mm</option><option value="0.3">Módulo 0,3 mm</option></select><label class="text-xs text-slate-600 flex items-center gap-1.5"><input type="checkbox" id="etqSinSA" checked class="accent-red-600"> Quitar S.A. / S.A.C. / S.R.L.</label>`)+
+    '<iframe id="etFrame" class="hide w-full border border-slate-200 rounded-lg" style="height:420px"></iframe>');
+  let L=[];const sel=()=>L.filter((l,i)=>{const c=document.querySelector('input[data-et="'+i+'"]');return c?c.checked:true});
+  const cuenta=()=>{const n=sel().length;$('etPdf').textContent='Etiquetas PDF ('+n+')';$('etPdf').disabled=$('etPrev').disabled=!n;const t=$('etTodos');if(t)t.checked=n===L.length};
+  $('etBuscar').onclick=async()=>{L=[];$('etT').innerHTML='';$('etFrame').classList.add('hide');cuenta();stMsg('et','Consultando base histórica de pedidos...');
+    try{const j=await histQ('et');if(!j.rows.length)throw new Error('No se encontraron pedidos en ese rango.');
+      L=reconstruir(j.header,j.rows).filter(l=>l.lpn!==SINLPN);if(!L.length)throw new Error('Esos pedidos se guardaron sin LPN: no hay etiquetas que imprimir.');
+      $('etT').innerHTML=tablaLpn(L,'et');$('etTodos').onchange=e=>{document.querySelectorAll('input[data-et]').forEach(c=>c.checked=e.target.checked);cuenta()};
+      $('etT').onchange=e=>{if(e.target.dataset&&e.target.dataset.et!==undefined)cuenta()};stMsg('et',L.length+' LPN encontrados. Desmarca los que no quieras imprimir.')}
+    catch(e){stMsg('et','Error: '+e.message,true)}cuenta()};
+  $('etPdf').onclick=()=>{const S=sel();if(!S.length)return;const o=new Set(S.map(l=>l.orden));etiquetasDoc(S,false).save('ETIQUETAS_LPN_'+S[0].orden+(o.size>1?'_y_otros':'')+'.pdf')};
+  $('etPrev').onclick=()=>{const S=sel();if(!S.length)return;$('etFrame').classList.remove('hide');$('etFrame').src=etiquetasDoc([S[0]],false).output('bloburl')};
+})();
+
+// ---------- Detalle de pedido y Resumen de empaque (desde el histórico) ----------
+nuevaVista('view-det',consHtml('det','Detalle de pedido','Busca en el histórico por pedido u orden, filtra por cliente y descarga el detalle por LPN.'));
+nuevaVista('view-emp',consHtml('emp','Resumen de empaque','Cajas master y saldo por pedido, código y lote, desde el histórico.'));
+consultaHist('det',reporteRows,COLS_DET,'DETALLE_PEDIDO');
+consultaHist('emp',(LL)=>empaqueRows(LL),COLS_EMP,'RESUMEN_EMPAQUE');
+
+// ---------- 2) Picking sin LPN: mismo picking de siempre, sin dividir ni asignar LPN; se guarda en el histórico ----------
+(function(){
+  nuevaVista('view-slpn',`<section class="${SEC}"><h3 class="font-bold text-slate-900">Picking sin LPN</h3>
+  <p class="text-xs text-slate-500">Sube el mismo archivo de pedido que usas para dividir (ORDEN, PEDIDO, PRODUCTO, CANTIDAD, etc.). No se divide ni se asigna LPN: el PDF sale como el picking normal pero sin la columna ni los subtotales de LPN, y puedes guardarlo en el histórico (queda con LPN "SIN LPN").</p>
+  <div class="flex flex-wrap gap-3 items-center"><input id="slFile" type="file" accept=".xls,.xlsx,.csv" class="text-xs">
+    ${bx('slPdf','Picking PDF')}${bx('slPrev','Vista previa')}${bx('slSave','Guardar en histórico')}</div>
+  <p id="slSt" class="text-xs text-slate-500"></p><div id="slT" class="overflow-x-auto"></div>
+  <iframe id="slFrame" title="Vista previa" class="hide w-full border border-slate-200 rounded-lg" style="height:34rem"></iframe></section>`);
+  let G=[];
+  const T=v=>String(v==null?'':v).trim();
+  const sel=()=>G.filter((g,i)=>{const c=document.querySelector('input[data-sl="'+i+'"]');return c?c.checked:true});
+  const cuenta=()=>{const n=sel().length;$('slPdf').textContent='Picking PDF ('+n+')';$('slSave').textContent='Guardar en histórico ('+n+')';
+    $('slPdf').disabled=$('slPrev').disabled=$('slSave').disabled=!n;const t=$('slTodos');if(t)t.checked=n===G.length};
+  function agrupar(rows){
+    const m={},out=[];
+    rows.forEach(r=>{const k=T(r.ORDEN)+'|'+T(r.PEDIDO);
+      if(!m[k]){m[k]={orden:T(r.ORDEN),lpn:SINLPN,sinLpn:true,head:r,lines:[],vol:0,n:1,of:1};out.push(m[k])}
+      m[k].lines.push({r,code:norm(r.PRODUCTO),units:num(r.CANTIDAD),vol:0,parte:false})});
+    return out}
+  $('slFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    try{const rows=await readSheet(f);
+      if(!rows.length||!('ORDEN' in rows[0])||!('PRODUCTO' in rows[0])||!('CANTIDAD' in rows[0]))throw new Error('Faltan columnas ORDEN / PRODUCTO / CANTIDAD');
+      const R=rows.filter(r=>norm(r.PRODUCTO)&&num(r.CANTIDAD)>0);
+      if(!R.length)throw new Error('no hay líneas con PRODUCTO y CANTIDAD > 0');
+      G=agrupar(R);
+      $('slT').innerHTML='<table class="w-full text-xs"><thead><tr><th class="py-2 px-2 w-8"><input type="checkbox" id="slTodos" checked class="accent-red-600"></th>'+['Orden','Pedido','Cliente','Líneas','Unidades'].map(x=>`<th class="${THc}">${x}</th>`).join('')+'</tr></thead><tbody class="divide-y divide-slate-100">'+
+        G.map((g,i)=>`<tr><td class="px-2 py-1.5"><input type="checkbox" data-sl="${i}" checked class="accent-red-600"></td><td class="px-2 font-mono">${esc(g.orden)}</td><td class="px-2 font-mono font-bold">${esc(g.head.PEDIDO)}</td><td class="px-2 text-slate-600">${esc(g.head.CLIENTE)}</td><td class="px-2 font-mono">${g.lines.length}</td><td class="px-2 text-right font-mono">${fmtN(g.lines.reduce((a,x)=>a+x.units,0))}</td></tr>`).join('')+'</tbody></table>';
+      $('slTodos').onchange=ev=>{document.querySelectorAll('input[data-sl]').forEach(c=>c.checked=ev.target.checked);cuenta()};
+      $('slT').onchange=ev=>{if(ev.target.dataset&&ev.target.dataset.sl!==undefined)cuenta()};
+      stMsg('sl',R.length+' líneas · '+G.length+' pedido(s).')}
+    catch(x){G=[];$('slT').innerHTML='';stMsg('sl','Error: '+x.message,true)}
+    cuenta()};
+  $('slPdf').onclick=()=>{const S=sel();if(S.length)pdf(S,'Picking_SIN_LPN_')};
+  $('slPrev').onclick=()=>{const S=sel();if(!S.length)return;$('slFrame').classList.remove('hide');$('slFrame').src=pdf(S,'',true)};
+  $('slSave').onclick=async()=>{
+    const S=sel();if(!S.length)return;
+    if(!APPS_URL){stMsg('sl','Falta conectar el Sheet (APPS_URL vacía).',true);return}
+    const p=n=>String(n).padStart(2,'0'),t=new Date(),ts=t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())+':'+p(t.getSeconds()),rows=[];
+    S.forEach(l=>l.lines.forEach(x=>{const r=x.r;
+      rows.push([ts,T(l.orden),T(r.PEDIDO),SINLPN,x.code,T(r['LOTE CLIENTE']),T(r.EXPIRA),x.units,T(r.HCUST),T(r.CLIENTE),T(r.DIR),T(r.CODZON),T(r.UBIGEO),T(r.HSHIP),T(r.FECHA),T(r['FECHA CITA']),T(r.HORA),
+        T(r.ALM),T(r.UBIC),T(r.CHK),T(r.DESCRIPCION),T(r['COD.EAN']),num(r['FACTOR DE EMPAQUE'])||1,1,1])}));
+    $('slSave').disabled=true;stMsg('sl','Guardando...');
+    try{const j=await (await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rows,sinLpn:true})})).json();
+      if(!j.ok)throw new Error(j.error||'error desconocido');
+      stMsg('sl','Guardado en HISTORICO_LPN: '+j.guardadas+' filas ('+S.length+' pedido(s)).')}
+    catch(e){stMsg('sl','No se guardó: '+e.message,true)}
+    cuenta()};
+})();
+
+// ---------- 3) Detalle del histórico: se busca por pedido o cliente; LPN, código, orden y lote filtran en vivo ----------
+(function(){
+  const inp=(id,ph,w)=>`<input id="${id}" placeholder="${ph}" class="border border-slate-200 rounded-lg px-3 py-2 text-sm ${w||'w-32'}">`;
+  nuevaVista('view-hdet',`<section class="${SEC}"><h3 class="font-bold text-slate-900">Detalle del histórico · editar líneas</h3>
+  <p class="text-xs text-slate-500">Al abrir se ven las últimas 20 líneas guardadas; al buscar por pedido o cliente, o al usar cualquier filtro, se muestran todas las que coincidan. Luego filtra al instante por orden, LPN, código o lote. Marca líneas para eliminarlas o cambia la cantidad en la fila; todo cambio exige motivo y queda en CAMBIOS_LPN.</p>
+  <div class="flex flex-wrap gap-2 items-center">${inp('hdPed','Pedido','w-36')}${inp('hdCli','Cliente','w-56')}
+  <button id="hdBuscar" type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white">Buscar</button></div>
+  <div class="flex flex-wrap gap-2 items-center"><span class="text-xs font-semibold text-slate-500">Filtrar en pantalla:</span>${inp('hdOrd','Orden','w-28')}${inp('hdLpn','LPN','w-36')}${inp('hdCod','Código','w-36')}${inp('hdLote','Lote','w-28')}
+  <button id="hdLimpia" type="button" class="px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 hover:bg-slate-100">Limpiar filtros</button></div>
+  <div class="flex flex-wrap gap-2 items-center">${inp('hdUser','Tu nombre','w-36')}${inp('hdMotivo','Motivo del cambio (obligatorio)','w-72')}
+  ${bx('hdMod','Guardar cantidades modificadas')}<button id="hdDel" type="button" disabled class="px-3 py-2 text-sm font-semibold rounded-lg border border-rose-300 text-rose-700 hover:bg-rose-50 disabled:opacity-40">Eliminar seleccionadas</button></div>
+  <p id="hdSt" class="text-xs text-slate-500"></p><div id="hdT" class="overflow-x-auto"></div></section>`);
+  try{$('hdUser').value=localStorage.getItem('lpn_user')||''}catch(e){}
+  $('hdUser').oninput=()=>{try{localStorage.setItem('lpn_user',$('hdUser').value)}catch(e){}};
+  let R=[],H={},D=[],SEL=new Set(),QTY={},total=0;
+  const val=(r,c)=>r[H[c]];
+  const selIdx=()=>D.filter(i=>SEL.has(i));
+  const modIdx=()=>D.filter(i=>i in QTY&&QTY[i]!==''&&!isNaN(+String(QTY[i]).replace(',','.'))&&num(QTY[i])!==num(val(R[i],'CANTIDAD')));
+  const cuenta=()=>{const s=selIdx().length,m=modIdx().length;$('hdDel').textContent='Eliminar seleccionadas ('+s+')';$('hdDel').disabled=!s;$('hdMod').textContent='Guardar cantidades modificadas ('+m+')';$('hdMod').disabled=!m};
+  const CH=300;let RN=CH;
+  const fila=i=>{const r=R[i],q=i in QTY?QTY[i]:val(r,'CANTIDAD'),mo=modIdx().includes(i);
+    return `<tr><td class="px-2 py-1"><input type="checkbox" data-hd="${i}" ${SEL.has(i)?'checked':''} class="accent-red-600"></td><td class="px-2 font-mono">${esc(val(r,'ORDEN'))}</td><td class="px-2 font-mono">${esc(val(r,'PEDIDO'))}</td><td class="px-2 font-mono font-bold">${esc(val(r,'LPN'))}</td><td class="px-2 font-mono">${esc(val(r,'CODIGO'))}</td><td class="px-2 font-mono">${esc(val(r,'LOTE'))}</td><td class="px-2"><input data-hq="${i}" value="${esc(q)}" class="border border-slate-300 rounded px-2 py-1 w-20 text-right font-mono ${mo?'bg-amber-100':''}"></td><td class="px-2 text-slate-600">${esc(val(r,'CLIENTE'))}</td></tr>`};
+  function pinta(){
+    const f=id=>$(id).value.trim().toUpperCase(),fo=f('hdOrd'),fl=f('hdLpn'),fc=f('hdCod'),ft=f('hdLote'),has=(r,c,q)=>!q||String(val(r,c)).toUpperCase().includes(q);
+    const V=R.map((r,i)=>i).filter(i=>{const r=R[i];return has(r,'ORDEN',fo)&&has(r,'LPN',fl)&&has(r,'CODIGO',fc)&&has(r,'LOTE',ft)});
+    D=V;RN=CH;   // D = todas las líneas filtradas; en pantalla se dibujan por tandas al bajar (así no se pone lento)
+    $('hdT').innerHTML=D.length?'<table class="w-full text-xs"><thead class="sticky top-0 bg-white"><tr><th class="py-2 px-2 w-8"><input type="checkbox" id="hdTodos" class="accent-red-600"></th>'+['Orden','Pedido','LPN','Código','Lote','Cantidad','Cliente'].map(x=>`<th class="${THc}">${x}</th>`).join('')+'</tr></thead><tbody id="hdBody" class="divide-y divide-slate-100">'+D.slice(0,RN).map(fila).join('')+'</tbody></table>':'';
+    $('hdT').scrollTop=0;
+    if(D.length){const t=$('hdTodos');t.checked=D.every(i=>SEL.has(i));
+      t.onchange=e=>{D.forEach(i=>e.target.checked?SEL.add(i):SEL.delete(i));document.querySelectorAll('input[data-hd]').forEach(c=>c.checked=e.target.checked);cuenta()}}
+    if(R.length&&PARCIAL){stMsg('hd','Últimas '+R.length+' líneas guardadas. Busca por pedido o cliente, o usa un filtro, para ver todas.');cuenta();return}
+    if(R.length)stMsg('hd',V.length+' de '+R.length+' línea(s) cumplen los filtros'+(total>R.length?' · la búsqueda tiene '+total+' líneas y se traen '+R.length+': afina pedido o cliente':'')+'.');
+    cuenta()}
+  $('hdT').onchange=$('hdT').oninput=e=>{const d=e.target.dataset;if(!d)return;
+    if(d.hd!==undefined){e.target.checked?SEL.add(+d.hd):SEL.delete(+d.hd)}
+    if(d.hq!==undefined){QTY[+d.hq]=e.target.value;e.target.classList.toggle('bg-amber-100',modIdx().includes(+d.hq))}
+    cuenta()};
+  let tmr=null;
+  ['hdOrd','hdLpn','hdCod','hdLote'].forEach(id=>$(id).oninput=()=>{
+    if(PARCIAL&&['hdOrd','hdLpn','hdCod','hdLote'].some(i=>$(i).value.trim())){clearTimeout(tmr);tmr=setTimeout(()=>buscar(),350);return}   // primer filtro real: se trae todo el detalle
+    pinta()});
+  $('hdT').style.maxHeight='32rem';$('hdT').style.overflowY='auto';
+  $('hdT').onscroll=e=>{const t=e.target;if(RN<D.length&&t.scrollTop+t.clientHeight>=t.scrollHeight-300){const n=D.slice(RN,RN+CH);RN+=n.length;$('hdBody').insertAdjacentHTML('beforeend',n.map(fila).join(''))}};
+  $('hdLimpia').onclick=()=>{['hdOrd','hdLpn','hdCod','hdLote'].forEach(id=>$(id).value='');pinta()};
+  let PARCIAL=false;   // true = solo se cargaron las últimas 20 líneas; al aplicar un filtro se trae todo
+  async function buscar(corta){
+    R=[];D=[];SEL=new Set();QTY={};$('hdT').innerHTML='';cuenta();
+    try{
+      if(!APPS_URL)throw new Error('Falta conectar el Sheet (APPS_URL vacía).');
+      const p=[];if($('hdPed').value.trim())p.push('ped='+encodeURIComponent($('hdPed').value.trim()));if($('hdCli').value.trim())p.push('cliente='+encodeURIComponent($('hdCli').value.trim()));
+      if(corta===true&&!p.length)p.push('limite=20');PARCIAL=p.indexOf('limite=20')>=0;
+      stMsg('hd','Consultando...');
+      const j=await q2('hist_det'+(p.length?'&'+p.join('&'):''));H={};j.header.forEach((c,i)=>H[c]=i);R=j.rows;total=+j.total||R.length;
+      if(!R.length){stMsg('hd','No hay líneas con esa búsqueda.');return}
+      pinta();
+    }catch(e){stMsg('hd','Error: '+e.message,true)}
+    cuenta()}
+  window.hdBuscar=()=>buscar(true);
+  $('hdBuscar').onclick=()=>buscar();
+  [$('hdPed'),$('hdCli')].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')buscar()});
+  async function enviar(cambios,txt){
+    const motivo=$('hdMotivo').value.trim(),usuario=$('hdUser').value.trim();
+    if(!usuario){stMsg('hd','Escribe tu nombre.',true);return}
+    if(!motivo){stMsg('hd','El motivo del cambio es obligatorio.',true);return}
+    if(!confirm(txt))return;
+    stMsg('hd','Guardando...');
+    try{const j=await (await fetch(APPS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'hist_edit',usuario,motivo,cambios})})).json();
+      if(!j.ok)throw new Error(j.error);
+      await buscar();stMsg('hd','Listo: '+j.aplicados+' cambio(s) aplicado(s) y registrado(s).')}
+    catch(e){stMsg('hd','No se aplicó: '+e.message,true)}}
+  const base=i=>({fila:+val(R[i],'FILA'),lpn:val(R[i],'LPN'),codigo:val(R[i],'CODIGO'),cantidadAntes:num(val(R[i],'CANTIDAD'))});
+  $('hdDel').onclick=()=>{const s=selIdx();if(s.length)enviar(s.map(i=>({...base(i),op:'eliminar'})),'¿Eliminar '+s.length+' línea(s) del histórico? Esta acción queda registrada.')};
+  $('hdMod').onclick=()=>{const m=modIdx();if(m.length)enviar(m.map(i=>({...base(i),op:'cantidad',cantidad:num(QTY[i])})),'¿Modificar la cantidad de '+m.length+' línea(s)?')};
+})();
+
+// ---------- 4) Historial de cambios ----------
+(function(){
+  nuevaVista('view-hcamb',`<section class="${SEC}"><h3 class="font-bold text-slate-900">Historial de cambios del histórico</h3>
+  <div class="flex flex-wrap gap-2 items-center"><input id="hcFiltro" placeholder="Filtrar: pedido, LPN, código, usuario, motivo..." class="border border-slate-200 rounded-lg px-3 py-2 text-sm w-80">
+  <button id="hcCargar" type="button" class="px-3 py-2 text-sm font-semibold rounded-lg bg-slate-900 text-white">Actualizar</button>${bx('hcXls','Descargar XLS')}</div>
+  <p id="hcSt" class="text-xs text-slate-500"></p><div id="hcT" class="overflow-x-auto"></div></section>`);
+  let C={h:[],r:[]};
+  const vis=()=>{const f=$('hcFiltro').value.trim().toUpperCase();return f?C.r.filter(r=>r.join(' ').toUpperCase().includes(f)):C.r};
+  function pinta(){const r=vis();
+    $('hcT').innerHTML=r.length?'<table class="w-full text-xs"><thead><tr>'+C.h.map(x=>`<th class="${THc}">${esc(x)}</th>`).join('')+'</tr></thead><tbody class="divide-y divide-slate-100">'+r.slice(0,500).map(a=>'<tr>'+a.map((v,i)=>`<td class="px-2 py-1 ${i===2?'font-semibold':''} ${/ELIMINAR/.test(a[2])&&i===2?'text-rose-700':''}">${esc(v)}</td>`).join('')+'</tr>').join('')+'</tbody></table>':'';
+    $('hcXls').disabled=!r.length;stMsg('hc',r.length+' registro(s)'+(r.length>500?' · se muestran 500, el XLS lleva todos':'')+'.')}
+  async function cargar(){stMsg('hc','Consultando...');
+    try{if(!APPS_URL)throw new Error('Falta conectar el Sheet (APPS_URL vacía).');const j=await q2('hist_cambios');C={h:j.header,r:j.rows};pinta()}
+    catch(e){stMsg('hc','Error: '+e.message,true)}}
+  window.hcCargar=cargar;
+  $('hcCargar').onclick=cargar;$('hcFiltro').oninput=pinta;
+  $('hcXls').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([C.h].concat(vis())),'CAMBIOS');XLSX.writeFile(wb,'HISTORIAL_CAMBIOS_LPN.xls',{bookType:'biff8'})};
+})();
+
+const SUBSEL={};
+function grupo(key,subs){const v=document.createElement('div');v.id='view-'+key;v.className='hide space-y-6';
+ v.innerHTML='<div class="flex flex-wrap gap-2">'+subs.map(x=>`<button type="button" data-sub="${x[0]}" class="sub-btn px-4 py-2 text-sm font-semibold rounded-lg border">${x[1]}</button>`).join('')+'</div>';
+ $(subs[0][0]).before(v);subs.forEach(x=>v.appendChild($(x[0])));
+ const sel=id=>{subs.forEach(x=>$(x[0]).classList.toggle('hide',x[0]!==id));
+  v.querySelectorAll('.sub-btn').forEach(b=>{b.className='sub-btn px-4 py-2 text-sm font-semibold rounded-lg border '+(b.dataset.sub===id?'bg-slate-900 text-white border-slate-900':'border-slate-200 text-slate-600 hover:bg-slate-100')});
+  const x=subs.find(y=>y[0]===id);if(x&&x[3])x[3]()};
+ v.querySelectorAll('.sub-btn').forEach(b=>b.onclick=()=>{sel(b.dataset.sub);const x=subs.find(y=>y[0]===b.dataset.sub);if(x[2]&&$(x[2]))$(x[2]).focus()});
+ SUBSEL[key]=sel;sel(subs[0][0])}
+// ================== PEDIDOS: Impresión LPN Aruma · Detalle sin LPN · Histórico editable ==================
+grupo('pedidos',[['view-regenerar','Reimpresión desde histórico','rgDesde'],['view-etiquetas','Impresión de LPN','etDesde'],['view-det','Detalle de pedido','detDesde'],['view-slpn','Picking sin LPN','slFile'],['view-hdet','Histórico · editar líneas','hdPed',()=>{if(APPS_URL&&!window.HDINI){window.HDINI=1;window.hdBuscar()}}],['view-hcamb','Historial de cambios','hcFiltro',()=>{if(APPS_URL)window.hcCargar()}],['view-emp','Resumen de empaque','empDesde']]);
+
+// ---------- Pestañas principales y botones nuevos ----------
+function showTab(t){
+  const on='border-slate-200 bg-white text-slate-900',off='border-transparent text-slate-500 hover:text-slate-900 hover:bg-slate-100';
+  [['tabDivision','division'],['tabPedidos','pedidos']].forEach(([id,n])=>{const a=n===t;$('view-'+n).classList.toggle('hide',!a);
+    $(id).setAttribute('aria-selected',a);$(id).className='inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-t-lg border border-b-0 -mb-px '+(a?on:off)});
+  if(window.lucide)lucide.createIcons();
+}
+$('tabDivision').onclick=()=>showTab('division');$('tabPedidos').onclick=()=>showTab('pedidos');
+$('bDet').onclick=()=>{if(LPNS.length)detalle()};$('bEmp').onclick=()=>{if(LPNS.length)resumenEmpaque()};$('bPla').onclick=()=>{if(LPNS.length)plantilla()};
+
+
+// ===== Inicio =====
+cargarMaestra();
+cargarConfig();
+window.addEventListener('DOMContentLoaded',()=>{if(window.lucide)lucide.createIcons()});
+
+</script>
+</body>
+</html>
