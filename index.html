@@ -184,12 +184,12 @@
                 </div>
               </div>
               <div>
-                <label for="unid" class="block text-xs font-bold text-slate-700 mb-1">Unidad del volumen de cada producto (IVULI)</label>
-                <select id="unid" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700">
-                  <option value="1e-3" selected>÷ 1000 (cantidad × IVULI ÷ 1000 = m³)</option>
-                  <option value="1">m³ (sin conversión)</option>
-                  <option value="1e-6">cm³ (÷ 1.000.000)</option>
-                </select>
+                <label for="unid" class="block text-xs font-bold text-slate-700 mb-1">Dividir el volumen de cada producto entre</label>
+                <div class="flex items-center gap-3">
+                  <input id="unid" type="text" inputmode="decimal" value="100" disabled class="w-28 px-2.5 py-1.5 text-xs font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200 rounded-lg focus:ring-2 focus:ring-brand-700/20 focus:border-brand-700 focus:bg-white disabled:cursor-not-allowed">
+                  <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none"><input id="unidLock" type="checkbox" checked class="accent-red-600"> <span id="unidLockTxt">Bloqueado</span></label>
+                </div>
+                <p id="unidNota" class="text-[11px] text-slate-500 mt-1">Volumen de la línea = unidades × IVULI ÷ <span id="unidVer" class="font-mono font-bold">100</span>. Quita el check para cambiarlo.</p>
               </div>
               <details class="border border-slate-200 rounded-lg p-2.5 bg-slate-50/60 text-xs text-slate-600">
                 <summary class="cursor-pointer font-medium text-slate-700">Cargar maestra desde archivo (opcional)</summary>
@@ -304,9 +304,7 @@ function setMae(rows,origen){
     nm[code]={vol:ivuli(r.IVULI),tipo,desc:String(r.IDESC||'').trim()};n++;
     if(tipo==='FRASCO')f++;else if(tipo==='CAJA')c++;else sin++});
   MAE=nm;
-  // Si todos los IVULI son menores a 1, no pueden ser cm³ (un frasco real pesa cientos o miles de cm³): están en m³
-  const mx=Object.values(nm).reduce((a,x)=>Math.max(a,x.vol),0);let nota='';
-  if(mx>0&&mx<1&&$('unid').value==='1e-6'){$('unid').value='1';nota=' · <span class="text-amber-600 font-semibold">los volúmenes parecen estar en m³: unidad ajustada a m³</span>'}
+  const nota='';
   $('stMae').innerHTML='<span class="text-emerald-600 font-semibold">'+n+' productos</span> ('+origen+') · '+f+' frasco · '+c+' caja'+(sin?' · <span class="text-amber-600 font-semibold">'+sin+' sin tipo de envase</span>':'')+nota;
   $('badgeMae').innerHTML='Maestra: <strong class="text-slate-800">'+n+' productos</strong>';
   refresh();
@@ -421,9 +419,10 @@ function dividir(P){
 function calcular(){
   const caps={FRASCO:num($('capF').value),CAJA:num($('capC').value)};
   if(!(caps.FRASCO>0)||!(caps.CAJA>0)){alert('Completa el volumen de la caja para frasco y de la caja para caja.');return}
-  const R=dividir({PED,MAE,caps,factor:parseFloat($('unid').value)||1e-6});
+  const R=dividir({PED,MAE,caps,factor:factorVol()});
   LPNS=R.LPNS;ERR=R.ERR;SAVED=false;
-  if(LPNS.length&&LPNS.reduce((s,l)=>s+l.vol,0)<1e-6)ERR.unshift('El volumen total calculado es casi 0: revisa la unidad del volumen (IVULI) en "Maestra y cajas". Con volumen 0 todo cae en una sola caja.');
+  if(!$('unidLock').checked)ERR.unshift('El divisor está desbloqueado: se usó '+DIV+'. Marca el check para aplicar el valor que escribiste y vuelve a dividir.');
+  if(LPNS.length&&LPNS.reduce((s,l)=>s+l.vol,0)<1e-6)ERR.unshift('El volumen total calculado es casi 0: revisa el divisor del volumen y el IVULI de la maestra. Con volumen 0 todo cae en una sola caja.');
   render();
 }
 $('bCalc').onclick=calcular;
@@ -1069,6 +1068,24 @@ $('maFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
   e.target.value=''};
 $('maPla').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['IPROD','IVULI','TIPO_ENVASE']]),'Hoja1');XLSX.writeFile(wb,'PLANTILLA_MAESTRA.xlsx')};
 $('maXls').onclick=()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['IPROD','IVULI','TIPO_ENVASE','IDESC']].concat(MA.rows.map(r=>[r.c,ivuli(r.vol),r.tipo,r.desc]))),'MAESTRA');XLSX.writeFile(wb,'MAESTRA_KAMIL.xlsx')};
+
+// ---------- Divisor del volumen (recuadro bloqueado con check) ----------
+// Volumen de la línea = unidades × IVULI ÷ DIV. Con el check puesto el valor no se puede tocar.
+let DIV=100;
+try{const g=parseFloat(localStorage.getItem('kamill_divisor'));if(g>0)DIV=g}catch(_){}
+const factorVol=()=>1/DIV;
+const divNum=v=>{const n=parseFloat(String(v).trim().replace(',','.'));return isFinite(n)&&n>0?n:0};
+function divPinta(){$('unid').value=String(DIV);$('unidVer').textContent=DIV}
+divPinta();
+$('unidLock').onchange=e=>{
+  const nota=$('unidNota');
+  if(!e.target.checked){$('unid').disabled=false;$('unid').focus();$('unid').select();$('unidLockTxt').textContent='Editando…';return}
+  const n=divNum($('unid').value);
+  if(!n){e.target.checked=false;nota.innerHTML='<span class="text-red-600 font-semibold">Escribe un número mayor que 0 y vuelve a marcar el check.</span>';return}
+  const cambio=n!==DIV;DIV=n;try{localStorage.setItem('kamill_divisor',String(n))}catch(_){}
+  $('unid').disabled=true;$('unidLockTxt').textContent='Bloqueado';divPinta();
+  nota.innerHTML='Volumen de la línea = unidades × IVULI ÷ <span id="unidVer" class="font-mono font-bold">'+DIV+'</span>. Quita el check para cambiarlo.'+(cambio&&LPNS.length?' <span class="text-amber-600 font-semibold">Divisor cambiado: pulsa "Dividir en LPN" para recalcular.</span>':'');
+};
 
 // ---------- Pestañas principales y botones nuevos ----------
 function showTab(t){
