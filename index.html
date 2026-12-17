@@ -329,7 +329,7 @@ $('fVol').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 // ===== Cajas (VOL_CAJA) y último LPN: primero el script, si no responde la hoja publicada =====
 function msgCfg(){
   const ej=PED.length?(lpnBase(PED[0])||'HSHPR'):'HSHPR';
-  $('stCfg').innerHTML='Formato: <strong class="text-brand-700">HSHPR - N° de caja (2 dígitos)</strong><br>Ejemplo: <strong class="text-slate-800">'+esc(ej+'-01')+'</strong>'+(CFG.ok?'':'<br><span class="text-amber-600">Solo lectura: sin Apps Script no se puede guardar.</span>');
+  $('stCfg').innerHTML='Formato: <strong class="text-brand-700">HSHPR - N° de caja (2 dígitos)</strong><br>Ejemplo: <strong class="text-slate-800">'+esc(ej+'-01')+'</strong>'+(CFG.ok?'':'<br><span class="text-amber-600">No se pudo leer la configuración del script (ver el aviso de arriba). Igual puedes guardar: si falla, verás el error exacto.</span>');
 }
 async function cargarConfig(){
   try{
@@ -431,7 +431,7 @@ $('bCalc').onclick=calcular;
 // ===== Resultados =====
 function setHis(){
   $('bHis').innerHTML=SAVED?'<i data-lucide="check" class="w-4 h-4"></i> Guardado en histórico':'<i data-lucide="cloud-upload" class="w-4 h-4"></i> Guardar en histórico';
-  $('bHis').disabled=!(LPNS.length&&CFG.ok&&!SAVED);
+  $('bHis').disabled=!(LPNS.length&&!SAVED);   // ya no depende de la lectura de configuración: el LPN no usa contadores
 }
 function render(){
   $('res').classList.remove('hide');$('bPdf').disabled=$('bPrev').disabled=$('bXls').disabled=$('bDet').disabled=$('bEmp').disabled=$('bPla').disabled=!LPNS.length;
@@ -452,10 +452,10 @@ function render(){
         '<div class="flex flex-wrap items-center gap-3"><span class="font-mono text-sm font-bold text-slate-900 px-2.5 py-1 bg-white border border-slate-200 rounded-lg">'+esc(l.lpn)+'</span>'+
         '<span class="text-xs text-slate-500">Orden <strong class="text-slate-800 font-mono">'+esc(l.orden)+'</strong> · Bulto <strong class="text-slate-700">'+l.n+'</strong> de '+l.of+'</span>'+
         '<span class="px-1.5 py-0.5 rounded text-xs font-semibold '+tipoCls+'">'+esc(l.caja)+'</span></div>'+
-        '<div class="flex items-center gap-3"><span class="text-xs font-mono font-bold text-slate-800">'+l.vol.toFixed(4)+'</span><span class="text-xs text-slate-500">/ '+l.cap+'</span>'+
-        '<span class="text-xs font-mono font-bold px-2 py-0.5 rounded-full '+(alto?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')+'">'+pct.toFixed(1)+'%</span></div></div>'+
-      '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500"><th class="py-2 px-4 font-semibold">Código</th><th class="px-2 font-semibold">Descripción</th><th class="px-2 text-right font-semibold">Unidades</th><th class="px-4 text-right font-semibold">Volumen</th></tr></thead><tbody>'+
-      l.lines.map(x=>'<tr class="border-t border-slate-100"><td class="py-1.5 px-4 font-mono">'+esc(x.code)+(x.parte?' <span class="text-amber-600" title="Línea partida entre LPN">(parte)</span>':'')+'</td><td class="px-2">'+esc(x.r.DESCRIPCION||(MAE[x.code]||{}).desc||'')+'</td><td class="px-2 text-right font-mono">'+x.units.toLocaleString('es-PE')+'</td><td class="px-4 text-right font-mono">'+x.vol.toFixed(5)+'</td></tr>').join('')+
+        '<div class="flex items-center gap-3"><span class="text-xs font-mono font-bold text-slate-800">'+l.vol.toFixed(l.vol<0.001?7:6)+'</span><span class="text-xs text-slate-500">/ '+l.cap+'</span>'+
+        '<span class="text-xs font-mono font-bold px-2 py-0.5 rounded-full '+(alto?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800')+'">'+(pct<10?pct.toFixed(2):pct.toFixed(1))+'%</span></div></div>'+
+      '<div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr class="text-left text-slate-500"><th class="py-2 px-4 font-semibold">Código</th><th class="px-2 font-semibold">Descripción</th><th class="px-2 text-right font-semibold">Unidades</th><th class="px-2 text-right font-semibold" title="Volumen unitario (IVULI) tal como está en la maestra">IVULI (unitario)</th><th class="px-4 text-right font-semibold">Volumen de la línea</th></tr></thead><tbody>'+
+      l.lines.map(x=>'<tr class="border-t border-slate-100"><td class="py-1.5 px-4 font-mono">'+esc(x.code)+(x.parte?' <span class="text-amber-600" title="Línea partida entre LPN">(parte)</span>':'')+'</td><td class="px-2">'+esc(x.r.DESCRIPCION||(MAE[x.code]||{}).desc||'')+'</td><td class="px-2 text-right font-mono">'+x.units.toLocaleString('es-PE')+'</td><td class="px-2 text-right font-mono text-slate-500">'+(MAE[x.code]?String(+MAE[x.code].vol.toPrecision(6)):'')+'</td><td class="px-4 text-right font-mono">'+x.vol.toFixed(6)+'</td></tr>').join('')+
       '</tbody></table></div></div>';
   }).join('');
   setHis();if(window.lucide)lucide.createIcons();
@@ -528,7 +528,7 @@ $('bXls').onclick=()=>{if(LPNS.length)detalleXls()};
 
 // ===== Guardar en HISTORICO_LPN (25 columnas, mismo orden que la hoja) =====
 async function guardarHistorico(){
-  if(!LPNS.length||!CFG.ok||SAVED)return;
+  if(!LPNS.length||SAVED)return;
   const p=n=>String(n).padStart(2,'0'),t=new Date(),T=v=>String(v==null?'':v);
   const ts=t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate())+' '+p(t.getHours())+':'+p(t.getMinutes())+':'+p(t.getSeconds());
   const rows=[];
